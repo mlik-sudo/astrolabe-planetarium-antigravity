@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1124" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Astrolabe" />
+  <link rel="apple-touch-icon" href="./assets/planets/terre.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <title>Astrolabe du Planétarium · Édition Observatoire</title>
+  <link rel="stylesheet" href="./styles/main.css?v=10.1" />
+</head>
+<body>
+  <canvas id="starfield-bg" class="starfield-bg" aria-hidden="true"></canvas>
+  <div class="app-shell">
+    <!-- COMPACT 2-ROW HEADER (Mobile-first iPhone 390px + Full Desktop) -->
+    <header class="app-header">
+      <div class="header-row-1">
+        <div class="brand-group">
+          <button class="icon-btn badge-host" id="btn-atelier" title="Tableau de bord (Orbites &amp; Astres)">
+            ☰
+            <span id="header-radar-badge" class="dot-badge hidden">0</span>
+          </button>
+          <div class="brand-text">
+            <div class="brand-title-line">
+              <h1>Astrolabe</h1>
+              <span id="header-mode-tag" class="mode-badge">EXEMPLE</span>
+            </div>
+            <small id="header-day-sub">SAM. 26 DÉC. 2026 · Soirée</small>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button class="pill-btn desktop-only" id="btn-public">🌍 Public</button>
+          <button class="pill-btn desktop-only" id="btn-import">📥 Importer</button>
+          <button class="pill-btn desktop-only" id="btn-guide">? Clés</button>
+          <button class="btn-meditate" id="btn-meditate">✨ Méditer</button>
+          <button class="pill-btn mobile-only hidden" id="btn-exit-public-mob">👁 Coulisses</button>
+          <div class="more-menu-wrap mobile-only">
+            <button class="icon-btn" id="btn-more-menu" aria-label="Plus d’options">⋯</button>
+            <div class="dropdown-menu hidden" id="mobile-more-menu">
+              <button id="btn-my-real-day-mob">📅 Ouvrir ma vraie journée</button>
+              <button id="btn-import-mob">📥 Importer photo / JSON</button>
+              <button id="btn-guide-mob">? Clés de lecture</button>
+              <button id="btn-public-mob">🌍 Mode Public</button>
+              <button id="btn-print-mob">🖨 Feuille 3 colonnes</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-row-2">
+        <div class="seg-group" id="seg-perspective">
+          <button class="seg-btn is-active" id="btn-mode-manager">Manager</button>
+          <button class="seg-btn" id="btn-mode-orbite">Mon Orbite</button>
+        </div>
+
+        <div class="seg-group">
+          <button class="seg-btn is-active" id="btn-tab-astrolabe">Astrolabe</button>
+          <button class="seg-btn" id="btn-tab-chrono">Chrono</button>
+        </div>
+
+        <button class="link-pill desktop-only" id="btn-my-real-day">Ouvrir ma vraie journée →</button>
+      </div>
+    </header>
+
+    <!-- MON ORBITE / PUBLIC CONTEXT STRIP -->
+    <div id="mon-orbite-bar" class="mon-orbite-bar hidden"></div>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="workspace-grid">
+      <section class="stage-column">
+        <!-- TOUCH DISAMBIGUATION POPOVER BAR -->
+        <div id="disambig-bar" class="disambig-bar hidden"></div>
+
+        <!-- LIVE OPERATIONAL TICKER -->
+        <div id="live-ops-ticker" class="live-ops-ticker"></div>
+
+        <!-- ASTROLABE CARD -->
+        <div class="astrolabe-card" id="astrolabe-card">
+          <div id="astrolabe-hover-tip" class="astrolabe-hover-tip hidden"></div>
+          <div class="zoom-controls" aria-label="Zoom">
+            <button class="zoom-btn" id="zoom-in" title="Zoomer">+</button>
+            <button class="zoom-btn" id="zoom-out" title="Dézoomer">−</button>
+            <button class="zoom-btn" id="zoom-reset" title="Réinitialiser">↺</button>
+          </div>
+
+          <div id="astrolabe-stage" class="astrolabe-stage"></div>
+
+          <!-- COMPACT INLINE MINI-LEGEND + ? CLÉS DE LECTURE -->
+          <div class="astrolabe-mini-legend">
+            <span><i class="ml-dot filled"></i>FR</span>
+            <span><i class="ml-dot hollow"></i>EN</span>
+            <span class="staff-only-legend"><em class="ci-badge">I</em> Intérieur</span>
+            <span class="staff-only-legend"><em class="ce-badge">E</em> Extérieur</span>
+            <span class="staff-only-legend"><strong style="color:#b59cff">☾</strong> Éclipse</span>
+            <span class="staff-only-legend"><strong style="color:#5be2b4">⇄</strong> Volant</span>
+            <span><strong style="color:#f7d277">✦</strong> Syzygie</span>
+            <span class="staff-only-legend"><strong style="color:#ffe499">★</strong> Groupe</span>
+            <button class="mini-guide-link" id="btn-guide-inline">? Clés de lecture</button>
+          </div>
+        </div>
+
+        <!-- CHRONOGRAPH STAGE -->
+        <div id="chrono-stage" class="chrono-stage hidden"></div>
+
+        <!-- SYNCED QUICK-SELECT STAFF BAR (Zero-friction tap on iPhone) -->
+        <div id="quick-select-bar" class="quick-select-bar"></div>
+
+        <!-- TIME SCRUBBER & SCENARIO PRESETS -->
+        <div class="time-bar">
+          <div class="time-bar-top">
+            <div class="time-btns">
+              <button class="pill-btn-xs" id="btn-live">LIVE MTL</button>
+              <button class="pill-btn-xs" id="btn-sim">▶ ×60</button>
+              <button class="pill-btn-xs" id="btn-sim-speed" title="Basculer vitesse ×60 / ×300">×60</button>
+            </div>
+            <input type="range" id="time-slider" class="time-slider" min="540" max="1305" value="810" />
+            <span id="time-readout" class="time-readout">SIM · 13:30</span>
+          </div>
+          <div class="preset-chips">
+            <button class="preset-chip" data-preset-min="570">09:30 Syzygie</button>
+            <button class="preset-chip staff-only-preset" data-preset-min="750">12:30 Éclipses</button>
+            <button class="preset-chip staff-only-preset" data-preset-min="810">13:30 Relèves</button>
+            <button class="preset-chip staff-only-preset" id="preset-1700" data-preset-min="1020">17:00 Relève soir</button>
+            <button class="preset-chip" id="preset-1830" data-preset-min="1110">18:30 Soirée</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SYNCHRONIZED INSPECTOR PANEL -->
+      <aside class="inspector-panel" id="inspector-panel"></aside>
+    </main>
+  </div>
+
+  <!-- SLIDE-OVER ATELIER / TABLEAU DE BORD -->
+  <div id="atelier-backdrop" class="backdrop hidden"></div>
+  <aside id="atelier-drawer" class="atelier-drawer" aria-label="Tableau de bord"></aside>
+
+  <!-- GENERIC MODAL (Import, Clés de lecture, Feuille 3 colonnes, Publier & QR) -->
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-title">Fenêtre</h3>
+        <button class="icon-btn" id="modal-close" aria-label="Fermer">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN MEDITATION SANCTUARY -->
+  <div id="med-overlay" class="med-overlay hidden"></div>
+
+  <script type="module" src="./js/app.js?v=10.1"></script>
+</body>
+</html>
