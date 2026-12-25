@@ -1412,6 +1412,85 @@ button {
   }
 }
 
+/* ---- IPHONE / MOBILE LANDSCAPE MODE (e.g. 844x390, 896x414, 932x430) ---- */
+@media (orientation: landscape) and (max-height: 520px) {
+  .app-shell {
+    padding: 4px max(10px, env(safe-area-inset-right)) calc(8px + var(--safe-bottom)) max(10px, env(safe-area-inset-left));
+  }
+  .app-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 5px 10px;
+    top: 0;
+    margin: 0;
+    border-radius: 12px;
+  }
+  .header-row-1 {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 6px;
+  }
+  .header-row-2 {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+  .brand-text small,
+  #btn-my-real-day {
+    display: none !important;
+  }
+  .brand-title-line h1 { font-size: 14px; }
+  .mode-badge { padding: 1px 6px; font-size: 9px; }
+  .icon-btn { width: 32px; height: 32px; font-size: 14px; }
+  .pill-btn, .btn-meditate { min-height: 30px; padding: 3px 8px; font-size: 11px; }
+  .seg-btn { min-height: 26px; padding: 3px 7px; font-size: 10.5px; }
+  .mon-orbite-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 10px;
+    margin-top: 6px;
+    gap: 8px;
+  }
+  .mo-row { flex-wrap: nowrap; flex-shrink: 0; }
+  .mo-next { flex-wrap: nowrap; min-width: 0; overflow: hidden; }
+  .mo-next-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+  .workspace-grid {
+    margin-top: 6px;
+    grid-template-columns: minmax(0, 1.18fr) minmax(265px, 0.82fr);
+    gap: 8px;
+    align-items: start;
+  }
+  .stage-column { gap: 6px; }
+  .live-ops-ticker { padding: 2px 14px 2px 0; }
+  .tick-pill { padding: 2px 8px; font-size: 10px; }
+  .astrolabe-card { padding: 5px 8px; }
+  .astrolabe-stage {
+    max-width: min(410px, calc((100vh - 112px) * 1.164));
+  }
+  .astrolabe-card-footer {
+    margin-top: 4px;
+    padding-top: 5px;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .astrolabe-mini-legend { font-size: 9.5px; gap: 4px 7px; }
+  .zoom-btn { width: 28px; height: 28px; font-size: 13px; }
+  .inspector-panel {
+    position: sticky;
+    top: 48px;
+    max-height: calc(100vh - 56px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(147, 168, 203, 0.28) transparent;
+  }
+  .person-hero-top { flex-wrap: wrap; gap: 4px; }
+  .orb-pill { white-space: nowrap; }
+  .chrono-stage { max-height: calc(100vh - 96px); }
+}
+
 /* ---- PRINT STYLESHEET (FEUILLE CLASSIQUE 3 COLONNES) ---- */
 @media print {
   body * { visibility: hidden; }
