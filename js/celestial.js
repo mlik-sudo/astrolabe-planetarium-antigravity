@@ -302,7 +302,9 @@ export function getPlanetImageUrl(bodyId, specialEffect = null) {
 }
 
 // ============================================================================
-// 7 COMPLETE 5-STEP GUIDED MEDITATIONS (verbatim Mars & Pluto + 5 rich worlds)
+// 10 COMPLETE 5-STEP GUIDED MEDITATIONS (body + science + cultural memory)
+// - 8 Worlds of Ancient Memory (naked eye) + 2 Telescopic Worlds (modern gaze)
+// - Verbatim Mars, Pluto, Terre, Lune, Saturne, Jupiter, Soleil synced to Tova
 // ============================================================================
 
 export const MEDITATIONS = [
@@ -310,6 +312,10 @@ export const MEDITATIONS = [
     id: 'mars',
     name: 'Mars',
     featured: true,
+    era: 'Mémoire ancienne',
+    defaultRhythm: '4-6',
+    culturalWink: '« …là où les anciens projetaient le feu et la lutte, ne reste plus qu’un calme minéral… »',
+    culturalNote: 'Éclat rouge lié au feu et à la protection — Nergal à Babylone, Mangala en Inde, « étoile de feu » en Chine, et Mars à Rome, dont le jeune Marc Aurèle servit le culte.',
     subtitle: 'Mars — Légèreté, fer des étoiles et crépuscule bleu',
     droneHz: 110,
     steps: [
@@ -358,6 +364,10 @@ Gardez avec vous un peu de cette légèreté, de ce silence et de cette clarté 
     id: 'pluton',
     name: 'Pluton',
     featured: true,
+    era: 'Monde du télescope',
+    defaultRhythm: '4-6',
+    culturalWink: '« …ce monde lointain, nommé par une enfant d’après le gardien de l’invisible, qui poursuit sa route indifférent aux étiquettes… »',
+    culturalNote: 'Découvert en 1930 et baptisé par Venetia Burney (11 ans) d’après le dieu de l’invisible ; en 2015, la sonde New Horizons a révélé son immense plaine glacée en forme de cœur.',
     subtitle: 'Pluton — Lointain, tendresse et brume bleue',
     droneHz: 98,
     steps: [
@@ -411,6 +421,10 @@ Inspirez. Expirez. Et ouvrez les yeux.`,
   {
     id: 'terre',
     name: 'Terre',
+    era: 'Mémoire ancienne',
+    defaultRhythm: '5-5',
+    culturalWink: '« …ce sol que nos ancêtres appelaient mère, et que nos yeux savent aujourd’hui si mince dans le noir du ciel… »',
+    culturalNote: 'Honorée comme sol et matrice nourricière — Gaïa en Grèce, Pachamama dans les Andes, Prithvi en Inde, Geb en Égypte — avant le choc contemplatif d’Earthrise (1968).',
     subtitle: 'Terre — L’oasis bleue, le bouclier et le souffle vivant',
     droneHz: 128,
     steps: [
@@ -450,6 +464,10 @@ Sentez vos appuis solides. Vous êtes bien là, ancré sur la plus rare des oasi
   {
     id: 'lune',
     name: 'Lune',
+    era: 'Mémoire ancienne',
+    defaultRhythm: '4-6',
+    culturalWink: '« …cette première horloge des anciens, qui croît et décroît sans jamais se hâter… »',
+    culturalNote: 'Première horloge de l’humanité — tantôt féminine (Séléné, Artémis, Chang’e en Chine), tantôt masculine (Sîn en Mésopotamie, Khonsou en Égypte, Chandra en Inde).',
     subtitle: 'Lune — Silence absolu et rythme des marées',
     droneHz: 136,
     steps: [
@@ -485,8 +503,98 @@ Regardez votre journée depuis ce point de vue tranquille : tout ce que vous fai
     ]
   },
   {
+    id: 'mercure',
+    name: 'Mercure',
+    era: 'Mémoire ancienne',
+    defaultRhythm: '4-4-4-4',
+    culturalWink: '« …Nabû, Thot, Hermès : partout, l’astre furtif des passages et de l’esprit clair… »',
+    culturalNote: 'Visible brièvement à l’aube ou au crépuscule, messager des seuils (Nabû, Thot, Hermès, Budha) et « vif-argent » des traditions alchimiques qui relie les contraires sans jamais se figer.',
+    subtitle: 'Mercure — Seuil du jour, vif-argent et pensée claire',
+    droneHz: 144,
+    steps: [
+      {
+        title: 'Habiter le seuil — Entre deux tâches',
+        text: `Posez-vous à l’instant exact où une tâche s’achève et où la suivante n’a pas encore commencé.
+Visible seulement à l’aube ou au crépuscule, Mercure est le vif-argent des anciens alchimistes, toujours en mouvement sur le seuil du jour.
+Prenez une inspiration nette, puis une courte pause poumons pleins : vous n’avez rien à précipiter dans cet entre-deux.`,
+        fact: 'Mercure boucle une orbite autour du Soleil en seulement 88 jours terrestres, ce qui la rend brièvement visible près de l’horizon à l’aube ou au couchant.'
+      },
+      {
+        title: 'La ligne du terminateur — Juste milieu',
+        text: `Sur Mercure, la face éclairée brûle tandis que la face nocturne gèle profondément. Pourtant, entre les deux court une fine bande de crépuscule où la température demeure douce et équilibrée.
+Ramenez votre attention vers ce même point d’équilibre intérieur : ni tendu dans l’urgence, ni engourdi par la fatigue. Simplement lucide.`,
+        fact: 'Sans atmosphère épaisse pour répartir la chaleur, Mercure oscille entre +430 °C le jour et −180 °C la nuit, séparés par une mince zone tempérée au terminateur.'
+      },
+      {
+        title: 'Laisser les pensées glisser — Vif-argent',
+        text: `Comme une goutte de mercure qui roule sur la pierre sans jamais s’y accrocher, observez vos pensées de la journée passer devant vous.
+Une question de visiteur, un horaire, un détail de salle : regardez chaque pensée briller un instant, puis glisser hors de votre champ sans coller.`,
+        fact: 'Dans les traditions alchimiques arabo-islamique, indienne et européenne, le mercure symbolisait la fluidité mentale qui traverse les opposés sans s’y fixer.'
+      },
+      {
+        title: 'Ciel d’encre en plein jour — Clarté vive',
+        text: `Malgré la proximité du Soleil, le ciel au-dessus de Mercure reste d’un noir pur, criblé d’étoiles immobiles.
+Sentez vos yeux se détendre et votre regard intérieur s’éclaircir. Au milieu de l’agitation d’un musée, il est toujours possible de garder ce ciel clair au-dessus de soi.`,
+        fact: 'La gravité de surface sur Mercure (3,70 m/s²) vaut 38 % de celle de la Terre — quasiment identique à celle de Mars malgré sa petite taille.'
+      },
+      {
+        title: 'Retour alerte et posé',
+        text: `Revenez doucement vers vos mains, vos épaules et votre respiration carrée.
+Vous repartez vers votre poste l’esprit vif, léger et disponible — prêt à accueillir la suite sans surcharge.`,
+        fact: 'En raison de sa résonance 3:2 entre rotation et orbite, un jour solaire complet sur Mercure (d’un lever de Soleil au suivant) dure 176 jours terrestres.'
+      }
+    ]
+  },
+  {
+    id: 'venus',
+    name: 'Vénus',
+    era: 'Mémoire ancienne',
+    defaultRhythm: '5-5',
+    culturalWink: '« …Inanna, Aphrodite, Shukra et les codex mayas : lumière fidèle des seuils du jour… »',
+    culturalNote: 'Astre le plus brillant après le Soleil et la Lune — Inanna/Ishtar, Aphrodite/Vénus, Shukra en Inde, et repère majeur de l’astronomie maya qui suivait son cycle exact de 584 jours.',
+    subtitle: 'Vénus — Étoile de l’aube, voile doré et douceur du soir',
+    droneHz: 132,
+    steps: [
+      {
+        title: 'Double visage — Relier matin et soir',
+        text: `Imaginez la première lumière qui s’allume au-dessus de l’horizon lorsque le jour s’éveille, ou la dernière qui veille quand le ciel s’apaise.
+C’est celle que les anciens ont tour à tour nommée étoile de l’aube et étoile du soir.
+Inspirez l’élan calme du matin ; expirez la douceur qui dépose les efforts de la journée.`,
+        fact: 'Vénus est l’objet naturel le plus brillant du ciel terrestre après le Soleil et la Lune, visible tantôt à l’aube, tantôt au crépuscule.'
+      },
+      {
+        title: 'Au-dessus des nuages — Voile doré',
+        text: `À cinquante kilomètres d’altitude, au sommet des nuages nacrés de Vénus, la pression et la température deviennent étonnamment proches de celles d’une journée douce sur Terre.
+Laissez vos pensées s’élever au-dessus de la pression du rez-de-chaussée, jusque dans cette clarté dorée, vaste et tranquille.`,
+        fact: 'Vers 50–55 km d’altitude dans l’atmosphère vénusienne, la pression avoisine 1 atmosphère et la température se situe autour de 20 à 30 °C.'
+      },
+      {
+        title: 'Ralentir à contre-courant',
+        text: `Vénus tourne si lentement sur elle-même — et en sens inverse des autres planètes — que sa journée dure plus longtemps que son année.
+Offrez-vous le droit de ralentir à contre-courant de l’agitation. Sur chaque expiration, desserrez la mâchoire, la nuque et le creux des épaules.`,
+        fact: 'Vénus effectue une rotation rétrograde complète en 243 jours terrestres, soit plus long que sa révolution de 225 jours autour du Soleil.'
+      },
+      {
+        title: 'Éclat sans effort',
+        text: `L’éclat si familier de Vénus vient simplement de ses nuages qui reflètent doucement la lumière du Soleil.
+Vous n’avez pas à forcer pour être une présence lumineuse auprès des visiteurs : votre calme intérieur suffit déjà à rayonner.`,
+        fact: 'Grâce à son épaisse couverture nuageuse, Vénus réfléchit environ 76 % de la lumière solaire qu’elle reçoit (un albédo record parmi les planètes).'
+      },
+      {
+        title: 'Retour apaisé',
+        text: `Ramenez cette lumière dorée et cette lenteur bienveillante jusqu’à votre respiration présente.
+Sentez vos appuis, bougez doucement les doigts, et rouvrez les yeux en paix avec les deux versants de votre journée.`,
+        fact: 'Les astronomes mayas avaient consigné dans le Codex de Dresde le cycle synodique de Vénus (584 jours) avec une précision remarquable.'
+      }
+    ]
+  },
+  {
     id: 'saturne',
     name: 'Saturne',
+    era: 'Mémoire ancienne',
+    defaultRhythm: '4-6',
+    culturalWink: '« …cet astre patient que les anciens nommaient le constant… »',
+    culturalNote: 'Planète la plus lente visible à l’œil nu (~30 ans par orbite) : Kayamānu (« le constant ») à Babylone, les Saturnales romaines, Shani en Inde et l’étoile du centre en Chine.',
     subtitle: 'Saturne — Finesse des anneaux et harmonie orbitale',
     droneHz: 116,
     steps: [
@@ -524,6 +632,10 @@ Laissez cette clarté tiède détendre votre regard et vos tempes.`,
   {
     id: 'jupiter',
     name: 'Jupiter',
+    era: 'Mémoire ancienne',
+    defaultRhythm: '5-5',
+    culturalWink: '« …ce géant que l’Antiquité associait à la sagesse et à l’ampleur du ciel… »',
+    culturalNote: 'Dieu souverain du ciel et de l’ordre (Marduk à Babylone, Zeus/Jupiter), figure de sagesse en Inde (Brihaspati) et repère du cycle de douze années (Mùxīng) en Chine.',
     subtitle: 'Jupiter — Grand espace, souffle ample et ancrage calme',
     droneHz: 92,
     steps: [
@@ -559,8 +671,55 @@ Relâchez le besoin de tout contrôler d’un seul coup : chaque chose arrive en
     ]
   },
   {
+    id: 'neptune',
+    name: 'Neptune',
+    era: 'Monde du télescope',
+    defaultRhythm: '4-6',
+    culturalWink: '« …septembre 1846 — Le Verrier & Galle : la première planète révélée par la pensée… »',
+    culturalNote: 'Première planète découverte par la pensée en 1846 : Urbain Le Verrier et John Couch Adams calculèrent sa position par les infimes décalages d’Uranus avant que le télescope ne la confirme.',
+    subtitle: 'Neptune — Profondeur d’azur et intuition silencieuse',
+    droneHz: 104,
+    steps: [
+      {
+        title: 'Devinée avant d’être vue — Écoute fine',
+        text: `Glissez loin dans l’azur profond, jusqu’à ce monde bleu que l’esprit humain a deviné par le calcul avant même que l’œil ne le voie.
+Bien avant qu’une émotion ou une fatigue ne déborde, de petits signes discrets murmurent déjà en nous.
+Sur chaque expiration longue, écoutez calmement ce qui demande un peu de repos sous la surface.`,
+        fact: 'En septembre 1846, Johann Galle pointa son télescope à moins d’un degré de la position prédite par les équations d’Urbain Le Verrier.'
+      },
+      {
+        title: 'Quatre heures de lumière — Grand recul',
+        text: `À quatre milliards et demi de kilomètres du Soleil, la lumière met plus de quatre heures à parvenir jusqu’à Neptune.
+Dans ce bleu profond, rien ne presse à la seconde. Laissez votre respiration s’allonger, comme une houle lente sous un océan nocturne.`,
+        fact: 'Neptune orbite à environ 4,5 milliards de km du Soleil ; une année neptunienne équivaut à 165 années terrestres.'
+      },
+      {
+        title: 'Sous les vents — Le calme des profondeurs',
+        text: `Dans la haute atmosphère de Neptune soufflent les vents les plus rapides du Système solaire. Pourtant, dès que l’on plonge vers les couches profondes, tout devient dense, silencieux et stable.
+Même quand la surface d’une journée s’agite, un espace calme demeure intact au centre de votre poitrine.`,
+        fact: 'Les vents neptuniens dépassent 2 000 km/h en haute altitude, alimentés par la chaleur interne qui remonte des profondeurs.'
+      },
+      {
+        title: 'Pluie de clarté — L’invisible précieux',
+        text: `Tout au fond de ce géant de glace, la pression transforme silencieusement le carbone en éclats de diamant qui tombent avec lenteur.
+Reconnaissez les petites attentions invisibles que vous offrez chaque jour aux visiteurs et à vos collègues : elles ont une valeur réelle, même sans applaudissements.`,
+        fact: 'Les modèles planétaires suggèrent que la pression extrême dans le manteau de Neptune peut cristalliser le carbone du méthane en pluie de diamants.'
+      },
+      {
+        title: 'Retour limpide',
+        text: `Remontez paisiblement vers la lumière du jour, en gardant la profondeur d’azur et l’écoute calme de Neptune.
+Sentez vos pieds ancrés, prenez une dernière expiration douce, et ouvrez les yeux.`,
+        fact: 'Découverte en 1846, Neptune a achevé sa toute première orbite complète observée par l’humanité en juillet 2011.'
+      }
+    ]
+  },
+  {
     id: 'soleil',
     name: 'Soleil',
+    era: 'Mémoire ancienne',
+    defaultRhythm: '5-5',
+    culturalWink: '« …ce foyer que tant de peuples ont salué chaque matin comme la source même de la vie… »',
+    culturalNote: 'Vénéré sur presque tous les continents comme source de vie et d’ordre — Râ en Égypte, Sūrya en Inde, Inti chez les Incas, mais aussi déesse solaire au Japon (Amaterasu) et chez les peuples baltes (Saule).',
     subtitle: 'Soleil — Chaleur posée et recharge lumineuse',
     droneHz: 146,
     steps: [

@@ -11,14 +11,25 @@
 // ============================================================================
 
 import { MEDITATIONS, getPlanetImageUrl } from './celestial.js';
-import { createMeditationStage } from './meditationStage.js?v=12.6';
+import { createMeditationStage } from './meditationStage.js?v=13.1';
 
 const RHYTHMS = {
-  '5-5': { label: 'Cohérence 5-5', short: '5–5', phases: [{ name: 'Inspirez', sec: 5, kind: 'in' }, { name: 'Expirez', sec: 5, kind: 'out' }] },
-  '4-6': { label: 'Calme 4-6', short: '4–6', phases: [{ name: 'Inspirez', sec: 4, kind: 'in' }, { name: 'Expirez', sec: 6, kind: 'out' }] },
+  '5-5': {
+    label: 'Cohérence 5-5',
+    short: '5–5',
+    hint: '5 s inspire · 5 s expire — Équilibre (cohérence cardiaque)',
+    phases: [{ name: 'Inspirez', sec: 5, kind: 'in' }, { name: 'Expirez', sec: 5, kind: 'out' }]
+  },
+  '4-6': {
+    label: 'Calme 4-6',
+    short: '4–6',
+    hint: '4 s inspire · 6 s expire — Apaisement (expiration longue)',
+    phases: [{ name: 'Inspirez', sec: 4, kind: 'in' }, { name: 'Expirez', sec: 6, kind: 'out' }]
+  },
   '4-4-4-4': {
     label: 'Carré 4-4-4-4',
     short: '4–4–4–4',
+    hint: '4 s inspire · 4 s pause · 4 s expire · 4 s pause — Ancrage & clarté',
     phases: [
       { name: 'Inspirez', sec: 4, kind: 'in' },
       { name: 'Retenez', sec: 4, kind: 'hold_in' },
@@ -90,16 +101,20 @@ const SOUNDSCAPES = {
   mars: { label: 'Crépuscule martien · nappe chaude', file: './voix/amb-mars.m4a' },
   pluton: { label: 'Horizon bleu · velours cristallin', file: './voix/amb-pluton.m4a' },
   terre: { label: 'Oasis terrestre · houle d’océan', file: './voix/amb-terre.m4a' },
-  saturne: { label: 'Anneaux · harmoniques dorées', file: './voix/amb-saturne.m4a' },
   lune: { label: 'Silence lunaire · calme feutré', file: './voix/amb-lune.m4a' },
+  mercure: { label: 'Vif-argent · seuil de l’aube', file: './voix/amb-mercure.m4a' },
+  venus: { label: 'Voile doré · aube et crépuscule', file: './voix/amb-venus.m4a' },
+  saturne: { label: 'Anneaux · harmoniques dorées', file: './voix/amb-saturne.m4a' },
   jupiter: { label: 'Cathédrale jovienne · souffle ample', file: './voix/amb-jupiter.m4a' },
+  neptune: { label: 'Azur profond · houle silencieuse', file: './voix/amb-neptune.m4a' },
   soleil: { label: 'Chaleur solaire · résonance dorée', file: './voix/amb-soleil.m4a' }
 };
 
 export function createMeditationController({ modalRoot, onClose }) {
   let astreId = 'mars';
   let stepIdx = 0;
-  let rhythmKey = '5-5';
+  let rhythmKey = '4-6';
+  let rhythmUserLocked = false;
   let vueMode = 'commandes'; // 'commandes' | 'phrase' | 'image'
   let playing = true;
   let voiceOn = false;
@@ -116,6 +131,8 @@ export function createMeditationController({ modalRoot, onClose }) {
   let cinemaSwapTimer = null;
   let idleTimer = null;
   let reducedBreathTimer = null;
+  let ttsPauseTimer = null;
+  let ttsToken = 0;
   let wakeGuardUntil = 0;
   let stage = null;
   let keyHandler = null;
@@ -250,6 +267,11 @@ export function createMeditationController({ modalRoot, onClose }) {
   }
 
   function stopVoice(resetTrack = false) {
+    ttsToken += 1;
+    if (ttsPauseTimer) {
+      clearTimeout(ttsPauseTimer);
+      ttsPauseTimer = null;
+    }
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     if (customAudio) customAudio.pause();
     if (studioAudio) {
@@ -311,8 +333,14 @@ export function createMeditationController({ modalRoot, onClose }) {
     const { sentEls, audioFill, audioTime, cinemaPhrase } = cachedEls;
 
     if (!activeAudio || !Number.isFinite(activeAudio.duration) || activeAudio.duration <= 0) {
-      if (audioFill) audioFill.style.width = '0%';
-      if (audioTime) audioTime.textContent = voiceOn ? 'Chargement · Tova…' : 'Voix studio Tova prête';
+      const hasTova = Boolean(getStudioTrackUrl(astreId, stepIdx + 1));
+      const hasSynth = 'speechSynthesis' in window;
+      if (audioFill && (hasTova || !voiceOn)) audioFill.style.width = '0%';
+      if (audioTime) {
+        audioTime.textContent = voiceOn
+          ? (hasTova ? 'Chargement · Tova…' : (hasSynth ? 'Voix douce active' : 'Lecture silencieuse · Ambiance Om'))
+          : (hasTova ? 'Voix studio Tova prête' : (hasSynth ? 'Voix douce prête · Ambiance Om' : 'Lecture silencieuse · Ambiance Om'));
+      }
       sentEls.forEach((el, idx) => {
         el.classList.toggle('is-speaking', idx === 0 && !voiceOn);
         el.classList.remove('is-spoken');
@@ -418,7 +446,70 @@ export function createMeditationController({ modalRoot, onClose }) {
         }
       });
       studioAudio.play().catch(() => {});
+      return;
     }
+
+    // Gentle sentence-by-sentence French speechSynthesis fallback for new worlds (Mercure, Vénus, Neptune)
+    if (!('speechSynthesis' in window)) return;
+    const med = getCurrentMed();
+    const st = med.steps[stepIdx] || med.steps[0];
+    const sentences = splitSentences(st.text);
+    if (!sentences.length) return;
+    const myToken = ++ttsToken;
+    const pickFrenchVoice = () => {
+      const voices = window.speechSynthesis.getVoices() || [];
+      return (
+        voices.find((v) => /fr[-_]?CA/i.test(v.lang) && /Amélie|Thomas|Chantal|Google|Enhanced|Premium/i.test(v.name)) ||
+        voices.find((v) => /fr/i.test(v.lang) && /Thomas|Audrey|Amélie|Marie|Google|Natural/i.test(v.name)) ||
+        voices.find((v) => /^fr/i.test(v.lang)) ||
+        null
+      );
+    };
+    const speakIdx = (idx) => {
+      if (myToken !== ttsToken || !playing || !voiceOn) return;
+      if (idx >= sentences.length) {
+        if (stepIdx < med.steps.length - 1) {
+          stepIdx += 1;
+          activeSentIdx = 0;
+          pendingCinemaTxt = '';
+          render();
+          playStepChime();
+          speakCurrentStep();
+        } else {
+          playing = false;
+          syncAudioPad();
+          render();
+        }
+        return;
+      }
+      activeSentIdx = idx;
+      const { sentEls, audioFill, cinemaPhrase } = cachedEls;
+      sentEls.forEach((el, i) => {
+        el.classList.toggle('is-speaking', i === idx);
+        el.classList.toggle('is-spoken', i < idx);
+        if (i === idx && vueMode === 'commandes') el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+      if (audioFill) audioFill.style.width = `${(((idx + 0.5) / sentences.length) * 100).toFixed(1)}%`;
+      if (cinemaPhrase && sentences[idx]) {
+        cinemaPhrase.textContent = sentences[idx];
+      }
+      const utt = new SpeechSynthesisUtterance(sentences[idx]);
+      const v = pickFrenchVoice();
+      if (v) utt.voice = v;
+      utt.lang = v?.lang || 'fr-CA';
+      utt.rate = 0.88;
+      utt.pitch = 0.96;
+      utt.volume = Math.max(0.05, Math.min(1, voiceVol));
+      utt.onend = () => {
+        if (myToken !== ttsToken || !playing || !voiceOn) return;
+        ttsPauseTimer = setTimeout(() => speakIdx(idx + 1), 1800);
+      };
+      utt.onerror = () => {
+        if (myToken !== ttsToken) return;
+      };
+      window.speechSynthesis.speak(utt);
+    };
+    speakIdx(Math.min(activeSentIdx, sentences.length - 1));
   }
 
   function getContinuousBreath(nowMs) {
@@ -633,8 +724,12 @@ export function createMeditationController({ modalRoot, onClose }) {
 
             <div class="med-v11-scrubber" id="med-audio-scrubber" title="Cliquer pour avancer dans cette étape">
               <div class="med-audio-prog-track"><div class="med-audio-prog-fill" id="med-audio-prog-fill"></div></div>
-              <span class="med-audio-time" id="med-audio-time">${voiceOn ? 'Prêt · Tova' : 'Voix studio Tova prête'}</span>
+              <span class="med-audio-time" id="med-audio-time">${getStudioTrackUrl(astreId, stepIdx + 1) ? (voiceOn ? 'Prêt · Tova' : 'Voix studio Tova prête') : ('speechSynthesis' in window ? (voiceOn ? 'Voix douce active' : 'Voix douce prête · Ambiance Om') : 'Lecture silencieuse · Ambiance Om')}</span>
             </div>
+
+            ${stepIdx === 0 && med.culturalWink
+              ? `<p class="med-cultural-wink"><span class="med-era-dot">${esc(med.era || 'Mémoire ancienne')}</span> ${esc(med.culturalWink)}</p>`
+              : ''}
 
             <div class="med-narrative" id="med-narrative">
               <p class="med-serif-flow">
@@ -644,10 +739,12 @@ export function createMeditationController({ modalRoot, onClose }) {
 
             <div class="med-v11-fact">
               <button class="med-fact-toggle" id="med-fact-toggle" aria-expanded="${factOpen ? 'true' : 'false'}">
-                <span class="fact-tag">✦ Repère scientifique · ${esc(sc.label)}</span>
+                <span class="fact-tag">✦ Science &amp; mémoire · ${esc(med.era || sc.label)}</span>
                 <span>${factOpen ? '▾' : '▸'}</span>
               </button>
-              ${factOpen ? `<p class="med-fact-body">${esc(st.fact)}</p>` : ''}
+              ${factOpen
+                ? `<p class="med-fact-body">${esc(st.fact)}</p>${med.culturalNote ? `<p class="med-fact-cultural"><strong>${esc(med.era || 'Mémoire')} ·</strong> ${esc(med.culturalNote)}</p>` : ''}`
+                : ''}
             </div>
           </section>
 
@@ -666,7 +763,8 @@ export function createMeditationController({ modalRoot, onClose }) {
                     })
                     .join('')}
                 </div>
-                <label class="mixer-lbl">Voix Tova (${Math.round(voiceVol * 100)} %)
+                <div class="med-rhythm-hint">${esc(RHYTHMS[rhythmKey].hint)}</div>
+                <label class="mixer-lbl">${getStudioTrackUrl(astreId, stepIdx + 1) ? 'Voix Tova' : 'Voix douce'} (${Math.round(voiceVol * 100)} %)
                   <input type="range" id="med-vol-voice" min="0" max="1" step="0.05" value="${voiceVol}" />
                 </label>
                 <label class="mixer-lbl">Ambiance ${esc(med.name)} (${Math.round(soundVol * 100)} %)
@@ -675,7 +773,7 @@ export function createMeditationController({ modalRoot, onClose }) {
                 <div class="med-audio-upload-row">
                   <label class="med-upload-btn" for="med-audio-file">${SVG_ICONS.upload}<span>Piste perso (.m4a / .mp3)</span></label>
                   <input type="file" id="med-audio-file" accept="audio/*" class="hidden" />
-                  <small>${customAudioName ? `Active : ${esc(customAudioName)}` : '35 pistes Tova incluses hors-ligne'}</small>
+                  <small>${customAudioName ? `Active : ${esc(customAudioName)}` : (getStudioTrackUrl(astreId, stepIdx + 1) ? '35 pistes Tova incluses hors-ligne' : 'Voix système douce · Ambiance Om hors-ligne')}</small>
                 </div>
               </div>`
             : ''}
@@ -804,6 +902,7 @@ export function createMeditationController({ modalRoot, onClose }) {
     uiLayer.querySelectorAll('[data-rhythm]').forEach((btn) => {
       btn.addEventListener('click', () => {
         rhythmKey = btn.getAttribute('data-rhythm');
+        rhythmUserLocked = true;
         breathStartMs = performance.now();
         pausedBreathOffsetMs = 0;
         render();
@@ -814,7 +913,8 @@ export function createMeditationController({ modalRoot, onClose }) {
       voiceVol = Number(e.target.value);
       applyVoiceVolume();
       const lbl = e.target.closest('label');
-      if (lbl && lbl.firstChild) lbl.firstChild.textContent = `Voix Tova (${Math.round(voiceVol * 100)} %) `;
+      const vName = getStudioTrackUrl(astreId, stepIdx + 1) ? 'Voix Tova' : 'Voix douce';
+      if (lbl && lbl.firstChild) lbl.firstChild.textContent = `${vName} (${Math.round(voiceVol * 100)} %) `;
     });
 
     uiLayer.querySelector('#med-vol-sound')?.addEventListener('input', (e) => {
@@ -858,6 +958,12 @@ export function createMeditationController({ modalRoot, onClose }) {
         stepIdx = 0;
         activeSentIdx = 0;
         pendingCinemaTxt = '';
+        const nextMed = MEDITATIONS.find((m) => m.id === astreId);
+        if (!rhythmUserLocked && nextMed?.defaultRhythm && RHYTHMS[nextMed.defaultRhythm]) {
+          rhythmKey = nextMed.defaultRhythm;
+          breathStartMs = performance.now();
+          pausedBreathOffsetMs = 0;
+        }
         stopVoice(true);
         render();
         if (playing) {
@@ -914,6 +1020,11 @@ export function createMeditationController({ modalRoot, onClose }) {
 
       stepIdx = 0;
       activeSentIdx = 0;
+      const openMed = MEDITATIONS.find((m) => m.id === astreId);
+      if (openMed?.defaultRhythm && RHYTHMS[openMed.defaultRhythm]) {
+        rhythmKey = openMed.defaultRhythm;
+      }
+      rhythmUserLocked = false;
       pendingCinemaTxt = '';
       vueMode = 'commandes';
       playing = true;

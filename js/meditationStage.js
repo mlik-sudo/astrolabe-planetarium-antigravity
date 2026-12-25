@@ -17,8 +17,11 @@ const PLANET_PALETTES = {
   pluton: { nebulaA: [78, 128, 198], nebulaB: [22, 30, 68], halo: [152, 198, 245] },
   terre: { nebulaA: [56, 136, 218], nebulaB: [24, 62, 86], halo: [92, 178, 255] },
   lune: { nebulaA: [148, 166, 198], nebulaB: [24, 30, 54], halo: [198, 212, 236] },
+  mercure: { nebulaA: [176, 164, 152], nebulaB: [34, 32, 48], halo: [216, 198, 172] },
+  venus: { nebulaA: [224, 178, 114], nebulaB: [56, 36, 64], halo: [244, 206, 146] },
   saturne: { nebulaA: [212, 174, 108], nebulaB: [44, 36, 64], halo: [238, 204, 134] },
   jupiter: { nebulaA: [204, 146, 98], nebulaB: [38, 34, 66], halo: [224, 168, 118] },
+  neptune: { nebulaA: [48, 110, 224], nebulaB: [14, 26, 68], halo: [96, 168, 255] },
   soleil: { nebulaA: [245, 178, 68], nebulaB: [74, 38, 22], halo: [255, 204, 102] }
 };
 
@@ -235,6 +238,9 @@ export function createMeditationStage(canvas, { onFrame } = {}) {
     const isEarthAurora = astreId === 'terre' && stepIdx === 2;
     const isMoonEarthrise = astreId === 'lune' && stepIdx === 3;
     const isJupiterMoons = astreId === 'jupiter' && stepIdx === 3;
+    const isMercuryDawn = astreId === 'mercure' && (stepIdx === 1 || stepIdx === 2);
+    const isVenusDual = astreId === 'venus' && (stepIdx === 0 || stepIdx === 1);
+    const isNeptuneDeep = astreId === 'neptune' && (stepIdx === 2 || stepIdx === 3);
 
     const { cx: targetCx, cy: targetCy, dia: targetDia } = computeTargets();
     const targetSpecial = (isMarsSunset || isPlutoHaze) ? 1.0 : 0.0;
@@ -514,6 +520,42 @@ export function createMeditationStage(canvas, { onFrame } = {}) {
           ctx.fill();
         }
         ctx.restore();
+      }
+
+      // Mercury Step 2/3: Delicate silver-amber dawn terminator crescent shimmer
+      if (isMercuryDawn) {
+        const cr = drawDia * 0.57 * (0.98 + breath * 0.04);
+        ctx.strokeStyle = `rgba(232, 214, 184, ${(0.22 + breath * 0.16).toFixed(3)})`;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(cx, oy, cr, -Math.PI * 0.42, Math.PI * 0.42);
+        ctx.stroke();
+      }
+
+      // Venus Step 1/2: Dual dawn-gold & evening-violet pearlescent twilight arcs
+      if (isVenusDual) {
+        const vr = drawDia * 0.58 * (0.98 + breath * 0.04);
+        ctx.strokeStyle = `rgba(248, 214, 152, ${(0.24 + breath * 0.14).toFixed(3)})`;
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.arc(cx, oy, vr, -Math.PI * 0.92, -Math.PI * 0.12);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(176, 150, 232, ${(0.18 + breath * 0.12).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(cx, oy, vr * 1.05, Math.PI * 0.08, Math.PI * 0.88);
+        ctx.stroke();
+      }
+
+      // Neptune Step 3/4: Deep abyssal sapphire diamond-clarity halo shimmers
+      if (isNeptuneDeep) {
+        for (let k = 0; k < 2; k++) {
+          const nr = drawDia * (0.58 + k * 0.07) * (0.97 + breath * 0.05);
+          ctx.strokeStyle = `rgba(110, 182, 255, ${(0.20 - k * 0.06 + breath * 0.12).toFixed(3)})`;
+          ctx.lineWidth = 1.8 - k * 0.5;
+          ctx.beginPath();
+          ctx.arc(cx, oy, nr, Math.PI * 0.12 + Math.sin(t * 0.35 + k) * 0.15, Math.PI * 0.88 + Math.cos(t * 0.35 + k) * 0.15);
+          ctx.stroke();
+        }
       }
 
       // Jupiter Step 4: Four Galilean moons gliding calmly in resonance
