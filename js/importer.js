@@ -228,7 +228,7 @@ function normalizeImportedPayload(raw) {
   };
 }
 
-export function createImporterController({ modalBody, onLoadImportedDay, onClose }) {
+export function createImporterController({ modalBody, currentDay, onLoadImportedDay, onClose }) {
   let step = 'source'; // 'source' | 'scanning' | 'verify'
   let sourceTab = 'photo'; // 'photo' | 'backup'
   let verifyTab = 'staff'; // 'staff' | 'vl' | 'chaos'
@@ -361,12 +361,13 @@ export function createImporterController({ modalBody, onLoadImportedDay, onClose
             </div>`
           : `<div class="import-single">
               <div class="import-box">
-                <h4>Restaurer une sauvegarde (.json)</h4>
-                <p class="atelier-hint">Importez un fichier <code>.json</code> précédemment exporté depuis Astrolabe, ou testez avec la journée d’exemple.</p>
+                <h4>Sauvegarder ou restaurer un plan (.json)</h4>
+                <p class="atelier-hint">Exportez la journée actuelle en fichier <code>.json</code> ou importez une sauvegarde précédemment enregistrée depuis Astrolabe.</p>
                 <div class="import-actions-row">
-                  <label class="btn-secondary" for="imp-json-file">📂 Choisir un fichier .json</label>
+                  <button class="btn-primary" id="imp-export-json">💾 Exporter la journée actuelle (.json)</button>
+                  <label class="btn-secondary" for="imp-json-file">📂 Importer un fichier .json</label>
                   <input type="file" id="imp-json-file" accept=".json,application/json" class="hidden" />
-                  <button class="btn-primary" id="imp-demo">✨ Tester avec un exemple</button>
+                  <button class="btn-secondary" id="imp-demo">✨ Charger un exemple</button>
                 </div>
               </div>
             </div>`}
@@ -461,6 +462,24 @@ export function createImporterController({ modalBody, onLoadImportedDay, onClose
         if (lastPhotoFile) runLocalOcrOnPhoto(lastPhotoFile);
       });
 
+      modalBody.querySelector('#imp-export-json')?.addEventListener('click', () => {
+        const dayObj = typeof currentDay === 'function' ? currentDay() : null;
+        if (!dayObj) return;
+        const slug = String(dayObj.dateLabel || 'journee')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '');
+        const blob = new Blob([JSON.stringify(dayObj, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `astrolabe-${slug || 'plan'}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        notice = `✓ Sauvegarde téléchargée (astrolabe-${slug || 'plan'}.json).`;
+        render();
+      });
+
       modalBody.querySelector('#imp-json-file')?.addEventListener('change', async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -552,7 +571,10 @@ export function createImporterController({ modalBody, onLoadImportedDay, onClose
       <div class="verify-layout ${photoPreviewUrl ? 'has-pinned-photo' : ''}">
         ${photoPreviewUrl
           ? `<div class="pinned-photo-pane">
-              <div class="pinned-photo-head"><strong>📷 Feuille épinglée</strong><small>Lisez votre plan ici</small></div>
+              <div class="pinned-photo-head">
+                <strong>📷 Feuille épinglée</strong>
+                ${lastPhotoFile ? '<button class="btn-xs" id="ver-local-ocr" title="Lancer la reconnaissance de texte locale sans clé API">🔍 Lecture OCR locale (sans clé)</button>' : '<small>Lisez votre plan ici</small>'}
+              </div>
               <img src="${photoPreviewUrl}" alt="Feuille du jour" class="pinned-photo-img" />
             </div>`
           : ''}
@@ -577,6 +599,10 @@ export function createImporterController({ modalBody, onLoadImportedDay, onClose
         </div>
       </div>
     `;
+
+    modalBody.querySelector('#ver-local-ocr')?.addEventListener('click', () => {
+      if (lastPhotoFile) runLocalOcrOnPhoto(lastPhotoFile);
+    });
 
     modalBody.querySelectorAll('[data-vtab]').forEach((b) => {
       b.addEventListener('click', () => {

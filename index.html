@@ -7,13 +7,15 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Astrolabe" />
+  <link rel="icon" type="image/png" href="./assets/planets/terre.png" />
   <link rel="apple-touch-icon" href="./assets/planets/terre.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <title>Astrolabe du Planétarium · Édition Observatoire</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles/main.css?v=11.5" />
+  <link rel="stylesheet" href="./styles/main.css?v=12.3" />
+  <link rel="stylesheet" href="./styles/meditation.css?v=12.3" />
 </head>
 <body>
   <canvas id="starfield-bg" class="starfield-bg" aria-hidden="true"></canvas>
@@ -84,25 +86,26 @@
         <!-- ASTROLABE CARD -->
         <div class="astrolabe-card" id="astrolabe-card">
           <div id="astrolabe-hover-tip" class="astrolabe-hover-tip hidden"></div>
-          <div class="zoom-controls" aria-label="Zoom">
-            <button class="zoom-btn" id="zoom-in" title="Zoomer">+</button>
-            <button class="zoom-btn" id="zoom-out" title="Dézoomer">−</button>
-            <button class="zoom-btn" id="zoom-reset" title="Réinitialiser">↺</button>
-          </div>
-
           <div id="astrolabe-stage" class="astrolabe-stage"></div>
 
-          <!-- COMPACT INLINE MINI-LEGEND + ? CLÉS DE LECTURE -->
-          <div class="astrolabe-mini-legend">
-            <span><i class="ml-dot filled"></i>FR</span>
-            <span><i class="ml-dot hollow"></i>EN</span>
-            <span class="staff-only-legend"><em class="ci-badge">I</em> Intérieur</span>
-            <span class="staff-only-legend"><em class="ce-badge">E</em> Extérieur</span>
-            <span class="staff-only-legend"><strong style="color:#b59cff">☾</strong> Éclipse</span>
-            <span class="staff-only-legend"><strong style="color:#5be2b4">⇄</strong> Volant</span>
-            <span><strong style="color:#f7d277">✦</strong> Syzygie</span>
-            <span class="staff-only-legend"><strong style="color:#ffe499">★</strong> Groupe</span>
-            <button class="mini-guide-link" id="btn-guide-inline">? Clés de lecture</button>
+          <!-- UNIFIED COMPACT FOOTER: INLINE MINI-LEGEND + ZOOM CONTROLS (0px SVG overlap!) -->
+          <div class="astrolabe-card-footer">
+            <div class="astrolabe-mini-legend">
+              <span><i class="ml-dot filled"></i>FR</span>
+              <span><i class="ml-dot hollow"></i>EN</span>
+              <span class="staff-only-legend"><em class="ci-badge">I</em> Intérieur</span>
+              <span class="staff-only-legend"><em class="ce-badge">E</em> Extérieur</span>
+              <span class="staff-only-legend"><strong style="color:#b59cff">☾</strong> Éclipse</span>
+              <span class="staff-only-legend"><strong style="color:#5be2b4">⇄</strong> Volant</span>
+              <span><strong style="color:#f7d277">✦</strong> Syzygie</span>
+              <span class="staff-only-legend"><strong style="color:#ffe499">★</strong> Groupe</span>
+              <button class="mini-guide-link" id="btn-guide-inline">? Clés de lecture</button>
+            </div>
+            <div class="zoom-controls" aria-label="Zoom">
+              <button class="zoom-btn" id="zoom-in" title="Zoomer">+</button>
+              <button class="zoom-btn" id="zoom-out" title="Dézoomer">−</button>
+              <button class="zoom-btn" id="zoom-reset" title="Réinitialiser">↺</button>
+            </div>
           </div>
         </div>
 
@@ -156,6 +159,6 @@
   <!-- FULLSCREEN MEDITATION SANCTUARY -->
   <div id="med-overlay" class="med-overlay hidden"></div>
 
-  <script type="module" src="./js/app.js?v=11.5"></script>
+  <script type="module" src="./js/app.js?v=12.3"></script>
 </body>
 </html>

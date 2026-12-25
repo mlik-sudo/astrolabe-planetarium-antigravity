@@ -87,13 +87,17 @@ export function renderPrintSheetHtml(day, assignments) {
           <h4>DÎNERS &amp; POSTES</h4>
           ${stationsHtml}
           <div class="sheet-legend">
-            <strong>LÉGENDE :</strong> ◆ = Intérieur · ◎ = Extérieur · * (N) = Groupe (N personnes) · ↳ = Relève volant · (J+S) = Double quart
+            <strong>LÉGENDE :</strong> I = Intérieur · E = Extérieur · ★ (N) = Groupe (N pers.) · ↳ = Relève volant · (J+S) = Double quart
           </div>
         </div>
       </div>
     </div>
   `;
 }
+
+export const QR_ORBIT_IDS = ['vl_day', 'chaos_day', 'vl_eve', 'chaos_eve', 'volants', 'multiservices', 'expo', 'info', 'boutique', 'accueil'];
+export const QR_SHIFTS = ['day', 'evening', 'double'];
+export const QR_ASTRE_IDS = ['terre', 'mars', 'saturne', 'jupiter', 'lune', 'venus', 'mercure', 'uranus', 'neptune', 'pluton', 'soleil', 'europe', 'titan', 'io', 'encelade', 'ceres', 'voyager1', 'jwst'];
 
 export function encodeDayToHash(day) {
   try {
@@ -103,16 +107,40 @@ export function encodeDayToHash(day) {
         if (s.groupSize > 0) gr[s.id] = s.groupSize;
       });
     });
-    const compact = {
-      d: day.dateLabel,
-      e: day.hasEvening ? 1 : 0,
-      s: day.startMin,
-      n: day.endMin,
-      c: day.eveCutoffMin,
-      st: day.staff.map((p) => [p.id, p.name, p.orbitId, p.shift, p.astre, p.lunchStart, p.lunchEnd, p.coveredBy, p.active ? 1 : 0, p.leftAtMin ?? null]),
-      ov: day.showOverrides || {},
-      gr
-    };
+    const staffIdxById = new Map(day.staff.map((p, i) => [p.id, i]));
+    const compactSt = day.staff.map((p) => {
+      const oi = QR_ORBIT_IDS.indexOf(p.orbitId);
+      const si = Math.max(0, QR_SHIFTS.indexOf(p.shift));
+      const ai = QR_ASTRE_IDS.indexOf(p.astre);
+      const ci = p.coveredBy && staffIdxById.has(p.coveredBy) ? staffIdxById.get(p.coveredBy) : -1;
+      const row = [
+        p.name,
+        oi >= 0 ? oi : p.orbitId,
+        si,
+        ai >= 0 ? ai : p.astre,
+        p.lunchStart ?? -1,
+        p.lunchEnd ?? -1,
+        ci,
+        p.active ? 1 : 0
+      ];
+      if (p.leftAtMin != null) row.push(p.leftAtMin);
+      return row;
+    });
+    const compactOv = {};
+    Object.entries(day.showOverrides || {}).forEach(([sid, ov]) => {
+      if (!ov) return;
+      const e = {};
+      if (ov.insideId) e.i = staffIdxById.has(ov.insideId) ? staffIdxById.get(ov.insideId) : ov.insideId;
+      if (ov.outsideId) e.o = staffIdxById.has(ov.outsideId) ? staffIdxById.get(ov.outsideId) : ov.outsideId;
+      if (Object.keys(e).length) compactOv[sid] = e;
+    });
+    const compact = { v: 2, d: day.dateLabel, e: day.hasEvening ? 1 : 0, st: compactSt };
+    if (day.startMin !== 540) compact.s = day.startMin;
+    if (day.endMin !== (day.hasEvening ? 1305 : 1035)) compact.n = day.endMin;
+    if (day.eveCutoffMin !== 1020) compact.c = day.eveCutoffMin;
+    if (Object.keys(compactOv).length) compact.ov = compactOv;
+    if (Object.keys(gr).length) compact.gr = gr;
+
     const json = JSON.stringify(compact);
     const bytes = new TextEncoder().encode(json);
     let bin = '';
@@ -127,15 +155,15 @@ export function renderPublishQrHtml(day) {
   const encoded = encodeDayToHash(day);
   const baseUrl = `${window.location.origin}${window.location.pathname}`;
   const shareUrl = `${baseUrl}#plan=${encoded}`;
-  const qrFull = renderQrSvg(shareUrl, 196);
-  const qrFallback = qrFull || renderQrSvg(baseUrl, 196);
+  const qrFull = renderQrSvg(shareUrl, 236);
+  const qrFallback = qrFull || renderQrSvg(baseUrl, 236);
   const isFullQr = Boolean(qrFull);
   return `
     <div class="qr-modal-box">
       <div class="qr-svg-wrap">
         ${qrFallback}
-        <div style="text-align:center;margin-top:6px;font-size:11px;color:#5be2b4;font-weight:700">
-          ${isFullQr ? '✓ QR Code réel scannable (plan complet inclus)' : '✓ QR Code vers l’application (copiez le lien complet ci-contre)'}
+        <div style="text-align:center;margin-top:8px;font-size:11.5px;color:${isFullQr ? '#5be2b4' : '#fbbf24'};font-weight:700">
+          ${isFullQr ? `✓ QR Code scannable — plan complet inclus (${day.staff.length} préposés)` : '⚠ Plan trop volumineux pour QR — utilisez le lien direct ci-dessous'}
         </div>
       </div>
       <div class="qr-info">

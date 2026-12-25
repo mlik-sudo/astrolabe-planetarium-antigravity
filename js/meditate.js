@@ -11,7 +11,7 @@
 // ============================================================================
 
 import { MEDITATIONS, getPlanetImageUrl } from './celestial.js';
-import { createMeditationStage } from './meditationStage.js?v=11.5';
+import { createMeditationStage } from './meditationStage.js?v=12.3';
 
 const RHYTHMS = {
   '5-5': { label: 'Cohérence 5-5', short: '5–5', phases: [{ name: 'Inspirez', sec: 5, kind: 'in' }, { name: 'Expirez', sec: 5, kind: 'out' }] },
@@ -106,7 +106,7 @@ export function createMeditationController({ modalRoot, onClose }) {
   let soundOn = false;
   let voiceVol = 0.95;
   let soundVol = 0.38;
-  let factOpen = window.innerWidth >= 760;
+  let factOpen = false;
   let mixerOpen = false;
 
   let breathStartMs = performance.now();
@@ -641,7 +641,7 @@ export function createMeditationController({ modalRoot, onClose }) {
             </div>
 
             <div class="med-v11-fact">
-              <button class="fact-toggle" id="med-fact-toggle" aria-expanded="${factOpen ? 'true' : 'false'}">
+              <button class="med-fact-toggle" id="med-fact-toggle" aria-expanded="${factOpen ? 'true' : 'false'}">
                 <span class="fact-tag">✦ Repère scientifique · ${esc(sc.label)}</span>
                 <span>${factOpen ? '▾' : '▸'}</span>
               </button>

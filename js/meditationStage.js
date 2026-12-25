@@ -172,6 +172,31 @@ export function createMeditationStage(canvas, { onFrame } = {}) {
     return { cy: targetCy, dia: targetDia };
   }
 
+  // Soft-edge offscreen cache for Pluto backlit haze (eliminates any hard circular clip boundary!)
+  let plutoSoftCanvas = null;
+  function getPlutoSoftSprite(img) {
+    if (plutoSoftCanvas) return plutoSoftCanvas;
+    if (!img || !img.complete || !img.naturalWidth) return null;
+    const dim = Math.min(img.naturalWidth, img.naturalHeight);
+    const c = document.createElement('canvas');
+    c.width = dim;
+    c.height = dim;
+    const g = c.getContext('2d');
+    const sx = (img.naturalWidth - dim) * 0.5;
+    const sy = (img.naturalHeight - dim) * 0.5;
+    g.drawImage(img, sx, sy, dim, dim, 0, 0, dim, dim);
+    g.globalCompositeOperation = 'destination-in';
+    const mask = g.createRadialGradient(dim * 0.5, dim * 0.5, dim * 0.28, dim * 0.5, dim * 0.5, dim * 0.50);
+    mask.addColorStop(0, 'rgba(255,255,255,1)');
+    mask.addColorStop(0.68, 'rgba(255,255,255,0.92)');
+    mask.addColorStop(0.88, 'rgba(255,255,255,0.32)');
+    mask.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = mask;
+    g.fillRect(0, 0, dim, dim);
+    plutoSoftCanvas = c;
+    return c;
+  }
+
   function renderFrame(nowTs) {
     // Allow host controller to supply continuous breath wave & update HUD line in the SAME rAF!
     if (onFrame) {
@@ -194,7 +219,7 @@ export function createMeditationStage(canvas, { onFrame } = {}) {
     const lerp = reducedMotion ? 1.0 : 0.08;
     smoothCy += (targetCy - smoothCy) * lerp;
     smoothDia += (targetDia - smoothDia) * lerp;
-    smoothSpecial += (targetSpecial - smoothSpecial) * (reducedMotion ? 1.0 : 0.045);
+    smoothSpecial += (targetSpecial - smoothSpecial) * (reducedMotion ? 1.0 : 0.12);
 
     const cx = w * 0.5;
     const cy = smoothCy;
@@ -236,6 +261,17 @@ export function createMeditationStage(canvas, { onFrame } = {}) {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+
+    // 3B. Subtle floating dome stardust motes (drawn BEFORE planets & Pluto eclipse so motes NEVER shine through dark planetary disks!)
+    for (const m of motes) {
+      const mx = (((m.x + t * m.vx) % 1) + 1) % 1 * w;
+      const my = (((m.y + t * m.vy) % 1) + 1) % 1 * h;
+      const ma = reducedMotion ? 0.12 : 0.07 + 0.14 * (0.5 + 0.5 * Math.sin(t * 0.85 + m.phase));
+      ctx.fillStyle = `rgba(245, 224, 178, ${(ma * (isMarsSunset ? (1 - smoothSpecial * 0.65) : 1)).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(mx, my, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     let skipStandardOrb = false;
 
@@ -295,7 +331,7 @@ export function createMeditationStage(canvas, { onFrame } = {}) {
         const dx = cx - dw * 0.5 + driftX;
         const dy = cy - dh * 0.5;
 
-        // First gently occult stars strictly behind Pluto's dark eclipse disk while keeping the surrounding starfield 100% alive!
+        // First occult stars & motes strictly behind Pluto's dark eclipse disk while keeping the surrounding starfield 100% alive!
         const trueRingR = targetRingDia * 0.5;
         ctx.save();
         ctx.globalAlpha = smoothSpecial;
@@ -304,33 +340,34 @@ export function createMeditationStage(canvas, { onFrame } = {}) {
         ctx.arc(cx + driftX, cy, trueRingR * 0.90, 0, Math.PI * 2);
         ctx.fill();
 
-        // Screen-blend the backlit blue haze ring seamlessly onto the living deep-space starfield (zero rectangular box, zero star wipe!)
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(cx + driftX, cy, trueRingR * 1.48, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.globalCompositeOperation = 'screen';
-        ctx.drawImage(hazeImg, dx, dy, dw, dh);
-        ctx.restore();
+        // Screen-blend softly radial-feathered backlit haze (ZERO hard circle edge, seamless infinite starfield transition!)
+        const softPluto = getPlutoSoftSprite(hazeImg);
+        if (softPluto) {
+          const softDia = dh; // square cropped to ih x ih, scaled to dh x dh
+          ctx.save();
+          ctx.globalCompositeOperation = 'screen';
+          ctx.drawImage(softPluto, cx - softDia * 0.5 + driftX, cy - softDia * 0.5, softDia, softDia);
+          ctx.restore();
+        }
         ctx.restore();
 
         // Pulsing Rayleigh ice-blue halo mathematically locked to the TRUE rendered ring center (cx+driftX, cy) & radius!
-        const glow = ctx.createRadialGradient(cx + driftX, cy, trueRingR * 0.78, cx + driftX, cy, trueRingR * 1.48);
+        const glow = ctx.createRadialGradient(cx + driftX, cy, trueRingR * 0.78, cx + driftX, cy, trueRingR * 1.56);
         glow.addColorStop(0, 'rgba(0,0,0,0)');
         glow.addColorStop(0.46, `rgba(128, 210, 255, ${((0.18 + breath * 0.14) * smoothSpecial).toFixed(3)})`);
         glow.addColorStop(0.76, `rgba(68, 142, 232, ${(0.07 * smoothSpecial).toFixed(3)})`);
         glow.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(cx + driftX, cy, trueRingR * 1.52, 0, Math.PI * 2);
+        ctx.arc(cx + driftX, cy, trueRingR * 1.60, 0, Math.PI * 2);
         ctx.fill();
 
-        skipStandardOrb = smoothSpecial > 0.92;
+        skipStandardOrb = smoothSpecial > 0.72;
       }
     }
 
-    // 5. Standard Monumental Living Celestial Orb (cleanly fades to 0 during Mars Valley / Pluto IMAX)
-    const orbAlpha = (isMarsSunset || isPlutoHaze) ? Math.max(0, 1 - smoothSpecial * 1.15) : 1.0;
+    // 5. Standard Monumental Living Celestial Orb (cleanly fades to 0 during Mars Valley / Pluto IMAX with zero lingering ghost!)
+    const orbAlpha = (isMarsSunset || isPlutoHaze) ? Math.max(0, 1 - smoothSpecial * 2.8) : 1.0;
     if (!skipStandardOrb && orbAlpha > 0.01) {
       ctx.save();
       ctx.globalAlpha = orbAlpha;
@@ -424,10 +461,17 @@ export function createMeditationStage(canvas, { onFrame } = {}) {
         }
       }
 
-      // Draw crisp HD photorealistic planet sprite
+      // Draw crisp HD photorealistic planet sprite (screen-blend the Sun so any dark corona edges melt radiantly into the golden aura!)
       const planetImg = getImg(getPlanetImageUrl(astreId));
       if (planetImg && planetImg.complete && planetImg.naturalWidth) {
-        ctx.drawImage(planetImg, cx - drawDia * 0.5, oy - drawDia * 0.5, drawDia, drawDia);
+        if (isSun) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'screen';
+          ctx.drawImage(planetImg, cx - drawDia * 0.5, oy - drawDia * 0.5, drawDia, drawDia);
+          ctx.restore();
+        } else {
+          ctx.drawImage(planetImg, cx - drawDia * 0.5, oy - drawDia * 0.5, drawDia, drawDia);
+        }
       }
 
       // Saturn: Delicate shimmering icy dust particles gliding calmly along the inclined ring plane (with realistic back-of-globe occlusion!)
@@ -475,17 +519,6 @@ export function createMeditationStage(canvas, { onFrame } = {}) {
       }
 
       ctx.restore();
-    }
-
-    // 6. Subtle floating dome stardust motes
-    for (const m of motes) {
-      const mx = (((m.x + t * m.vx) % 1) + 1) % 1 * w;
-      const my = (((m.y + t * m.vy) % 1) + 1) % 1 * h;
-      const ma = reducedMotion ? 0.12 : 0.07 + 0.14 * (0.5 + 0.5 * Math.sin(t * 0.85 + m.phase));
-      ctx.fillStyle = `rgba(245, 224, 178, ${ma.toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(mx, my, m.r, 0, Math.PI * 2);
-      ctx.fill();
     }
 
     // 7. Delicate cinematic bottom velvet scrim (preserves Mars blue sunset glow while guaranteeing WCAG AA text legibility!)

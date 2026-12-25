@@ -105,6 +105,7 @@ export function renderAtelier(container, ctx) {
                       ${orb.visible ? '👁' : '🙈'}
                     </button>
                     <button class="icon-btn-xs" data-open-add-staff="${esc(orb.id)}" title="Ajouter un astre sur cette orbite">+</button>
+                    ${orb.id.startsWith('custom_') && members.length === 0 ? `<button class="icon-btn-xs danger" data-del-orbit="${esc(orb.id)}" title="Supprimer cette orbite personnalisée">🗑</button>` : ''}
                   </div>
                 </div>
 
@@ -135,6 +136,7 @@ export function renderAtelier(container, ctx) {
                                   ${p.active ? '✓' : '✕'}
                                 </button>
                                 <strong class="staff-row-name">${esc(p.name)}</strong>
+                                ${p.leftAtMin != null ? `<span class="tag-xs" style="color:#fca5a5;border:1px solid rgba(248,113,113,0.45);background:rgba(248,113,113,0.14)">⏱ Parti ${formatTime(p.leftAtMin)}</span><button class="btn-xs" data-clear-depart="${esc(p.id)}" title="Annuler ce départ anticipé">↺</button>` : ''}
                                 <select class="ctrl-select-xs" data-move-orbit="${esc(p.id)}" title="Déplacer sur une autre orbite">
                                   ${editableOrbits.map((o2) => `<option value="${esc(o2.id)}" ${o2.id === p.orbitId ? 'selected' : ''}>${esc(o2.shortName)}</option>`).join('')}
                                 </select>
@@ -484,6 +486,28 @@ export function renderAtelier(container, ctx) {
       onMutateDay((d) => {
         const p = d.staff.find((x) => x.id === pid);
         if (p) p.coveredBy = e.target.value || null;
+      });
+    });
+  });
+
+  // Clear early departure
+  container.querySelectorAll('[data-clear-depart]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pid = btn.getAttribute('data-clear-depart');
+      onMutateDay((d) => {
+        const p = d.staff.find((x) => x.id === pid);
+        if (p) p.leftAtMin = null;
+      });
+    });
+  });
+
+  // Delete empty custom orbit
+  container.querySelectorAll('[data-del-orbit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const oid = btn.getAttribute('data-del-orbit');
+      onMutateDay((d) => {
+        if (d.staff.some((x) => x.orbitId === oid)) return;
+        d.orbits = d.orbits.filter((o) => o.id !== oid);
       });
     });
   });

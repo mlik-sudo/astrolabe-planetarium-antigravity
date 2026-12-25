@@ -265,25 +265,27 @@ export function renderAstrolabe(container, ctx) {
           shape = `<circle cx="${pos.x.toFixed(1)}" cy="${pos.y.toFixed(1)}" r="${rDot}" fill="${color}" stroke="#080d1d" stroke-width="1" />`;
         }
 
-        // Crisp pill ★ group beacon placed cleanly INSIDE the dome gap (never colliding with outer staff rings!)
+        // Crisp pill ★ group beacon: VL inside inner gap (R_VL - 15), Chaos outside ring (R_CHAOS + 13) -> ZERO ★28/★45 collision!
         if (!publicMode && s.groupSize > 0) {
-          const gp = polar(ringR - 14, d);
+          const isChaosRing = ringR === R_CHAOS;
+          const gp = polar(isChaosRing ? ringR + 13 : ringR - 15, d + (isChaosRing ? 2.5 : -2.5));
           const gTxt = `★${s.groupSize}`;
           const gw = Math.max(24, gTxt.length * 6.2 + 8);
           shape += `
             <rect x="${(gp.x - gw / 2).toFixed(1)}" y="${(gp.y - 7).toFixed(1)}" width="${gw.toFixed(1)}" height="14" rx="7"
-              fill="rgba(14,20,42,0.94)" stroke="#f5c767" stroke-width="1.1" />
-            <text x="${gp.x.toFixed(1)}" y="${(gp.y + 0.5).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#ffe499" font-size="8.2" font-weight="800">${gTxt}</text>
+              fill="rgba(14,20,42,0.95)" stroke="#f5c767" stroke-width="1.15" />
+            <text x="${gp.x.toFixed(1)}" y="${(gp.y + 0.5).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#ffe499" font-size="8.4" font-weight="800">${gTxt}</text>
           `;
         }
 
         if (publicMode && (isNow || (s.time > nowMin && s.time - nowMin <= 65))) {
-          const shortTitle = s.title.length > 20 ? s.title.slice(0, 19) + '…' : s.title;
+          const cleanTitle = s.title.length > 40 ? s.title.slice(0, 39) + '…' : s.title;
           publicLabelQueue.push({
             deg: d,
             px: pos.x,
             py: pos.y,
-            lbl: `${formatTime(s.time)}–${formatTime(s.endTime)} · ${shortTitle} (${s.lang})`,
+            meta: `${formatTime(s.time)}–${formatTime(s.endTime)} · ${s.lang} · ${theaterLabel}`,
+            title: cleanTitle,
             color,
             isNow
           });
@@ -301,28 +303,29 @@ export function renderAstrolabe(container, ctx) {
   drawDomeShows(assignments.chaos, R_CHAOS, '#ff9666', 'Chaos');
 
   if (publicMode && publicLabelQueue.length > 0) {
-    const relaxedPub = relaxCalloutAngles(publicLabelQueue, 18, -225, 45);
+    const relaxedPub = relaxCalloutAngles(publicLabelQueue, 24, -225, 45);
     const pubBoxes = [];
     relaxedPub.forEach((p) => {
-      const lp = polar(364, p.labelDeg);
-      const pw = Math.min(235, Math.max(125, p.lbl.length * 6.5 + 18));
-      const ph = 22;
+      const lp = polar(352, p.labelDeg);
+      const pw = Math.min(278, Math.max(152, Math.max(p.meta.length * 6.0, p.title.length * 6.6) + 22));
+      const ph = 34;
       const isRight = Math.cos(degToRad(p.labelDeg)) >= 0;
       let rx = Math.max(8, Math.min(872 - pw, isRight ? lp.x - 14 : lp.x - pw + 14));
-      let ly = Math.max(20, Math.min(736, lp.y));
-      for (let tries = 0; tries < 6; tries++) {
-        const hit = pubBoxes.find((b) => rx < b.rx + b.pw + 4 && rx + pw + 4 > b.rx && Math.abs(ly - b.ly) < ph + 2);
+      let ly = Math.max(24, Math.min(730, lp.y));
+      for (let tries = 0; tries < 8; tries++) {
+        const hit = pubBoxes.find((b) => rx < b.rx + b.pw + 6 && rx + pw + 6 > b.rx && Math.abs(ly - b.ly) < ph + 4);
         if (!hit) break;
-        ly = Math.max(20, Math.min(736, ly + (ly >= hit.ly ? ph + 2 : -(ph + 2))));
+        ly = Math.max(24, Math.min(730, ly + (ly >= hit.ly ? ph + 5 : -(ph + 5))));
       }
       pubBoxes.push({ rx, pw, ly });
       const tx = rx + pw / 2;
       const anchorX = isRight ? rx : rx + pw;
       domesSvg += `
-        <line x1="${p.px.toFixed(1)}" y1="${p.py.toFixed(1)}" x2="${anchorX.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${p.color}" stroke-width="1" stroke-dasharray="2 2" opacity="0.6" />
-        <rect x="${rx.toFixed(1)}" y="${(ly - ph / 2).toFixed(1)}" width="${pw.toFixed(1)}" height="${ph}" rx="11"
-          fill="${p.isNow ? 'rgba(20,38,78,0.96)' : 'rgba(8,13,28,0.92)'}" stroke="${p.color}" stroke-width="${p.isNow ? 1.6 : 1}" />
-        <text x="${tx.toFixed(1)}" y="${(ly + 0.5).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#f3f8ff" font-size="11" font-weight="700">${esc(p.lbl)}</text>
+        <line x1="${p.px.toFixed(1)}" y1="${p.py.toFixed(1)}" x2="${anchorX.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${p.color}" stroke-width="1.1" stroke-dasharray="2 2" opacity="0.65" />
+        <rect x="${rx.toFixed(1)}" y="${(ly - ph / 2).toFixed(1)}" width="${pw.toFixed(1)}" height="${ph}" rx="12"
+          fill="${p.isNow ? 'rgba(20,38,78,0.97)' : 'rgba(8,13,28,0.94)'}" stroke="${p.color}" stroke-width="${p.isNow ? 1.7 : 1.1}" />
+        <text x="${tx.toFixed(1)}" y="${(ly - 5.5).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${p.color}" font-size="9.5" font-weight="700">${esc(p.meta)}</text>
+        <text x="${tx.toFixed(1)}" y="${(ly + 7.5).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#f5f9ff" font-size="11.2" font-weight="700">${esc(p.title)}</text>
       `;
     });
   }
@@ -344,7 +347,7 @@ export function renderAstrolabe(container, ctx) {
     const myOrbit = day.orbits.find((o) => o.id === me.orbitId);
     const myBody = CELESTIAL_MAP[me.astre] || CELESTIAL_MAP.terre;
     const st = getPersonStatusAt(me, day, nowMin, assignments, volantCircuits, groupTimeline);
-    const R_ME = 228;
+    const R_ME = 214;
 
     // Personal shift arc (full glow across your individual shift!)
     orbitsSvg += `
@@ -417,23 +420,24 @@ export function renderAstrolabe(container, ctx) {
     }
 
     if (personalLabels.length > 0) {
-      const relaxedMe = relaxCalloutAngles(personalLabels, 13, -230, 50);
+      const relaxedMe = relaxCalloutAngles(personalLabels, 15, -230, 50);
       const meBoxes = [];
       relaxedMe.forEach((lb) => {
-        const lp = polar(R_ME + 46, lb.labelDeg);
+        const nearHero = Math.abs(lb.labelDeg - nowDeg) < 16;
+        const lp = polar(R_ME + (nearHero ? 78 : 62), lb.labelDeg);
         const pw = Math.max(66, lb.txt.length * 7.0 + 16);
         const ph = 22;
         let rx = Math.max(8, Math.min(872 - pw, lp.x - pw / 2));
         let ly = Math.max(20, Math.min(736, lp.y));
-        for (let tries = 0; tries < 6; tries++) {
-          const hit = meBoxes.find((b) => rx < b.rx + b.pw + 4 && rx + pw + 4 > b.rx && Math.abs(ly - b.ly) < ph + 2);
+        for (let tries = 0; tries < 8; tries++) {
+          const hit = meBoxes.find((b) => rx < b.rx + b.pw + 5 && rx + pw + 5 > b.rx && Math.abs(ly - b.ly) < ph + 3);
           if (!hit) break;
-          ly = Math.max(20, Math.min(736, ly + (ly >= hit.ly ? ph + 2 : -(ph + 2))));
+          ly = Math.max(20, Math.min(736, ly + (ly >= hit.ly ? ph + 3 : -(ph + 3))));
         }
         meBoxes.push({ rx, pw, ly });
         orbitsSvg += `
-          <line x1="${lb.px.toFixed(1)}" y1="${lb.py.toFixed(1)}" x2="${(rx + pw / 2).toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${lb.col}" stroke-width="0.9" opacity="0.5" />
-          <rect x="${rx.toFixed(1)}" y="${(ly - ph / 2).toFixed(1)}" width="${pw.toFixed(1)}" height="${ph}" rx="11" fill="rgba(7,12,28,0.94)" stroke="${lb.col}" stroke-width="1.15" />
+          <line x1="${lb.px.toFixed(1)}" y1="${lb.py.toFixed(1)}" x2="${(rx + pw / 2).toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${lb.col}" stroke-width="0.95" opacity="0.55" />
+          <rect x="${rx.toFixed(1)}" y="${(ly - ph / 2).toFixed(1)}" width="${pw.toFixed(1)}" height="${ph}" rx="11" fill="rgba(7,12,28,0.95)" stroke="${lb.col}" stroke-width="1.2" />
           <text x="${(rx + pw / 2).toFixed(1)}" y="${(ly + 0.5).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#eef5ff" font-size="11.5" font-weight="700">${esc(lb.txt)}</text>
         `;
       });
@@ -480,21 +484,26 @@ export function renderAstrolabe(container, ctx) {
   // ========================================================================
   if (!publicMode && !isPersonalOrbite) {
     const visibleOrbits = getVisibleOrbits(day);
-    const R_OUTER_MIN = 148;
-    const R_OUTER_MAX = 288;
+    const R_OUTER_MIN = 152;
+    const R_OUTER_MAX = 292;
     const orbitCount = Math.max(1, visibleOrbits.length);
     const radialStep = orbitCount > 1 ? (R_OUTER_MAX - R_OUTER_MIN) / (orbitCount - 1) : 0;
-    const planetR = Math.min(16.5, Math.max(11.5, orbitCount > 1 ? radialStep * 0.52 : 16.5));
+    const planetR = Math.min(15.5, Math.max(10.5, orbitCount >= 8 ? radialStep * 0.43 : radialStep * 0.50));
 
     const calloutItems = [];
 
     visibleOrbits.forEach((orbit, ringIdx) => {
       const r = orbitCount === 1 ? (R_OUTER_MIN + R_OUTER_MAX) / 2 : R_OUTER_MIN + ringIdx * radialStep;
       const members = day.staff.filter((p) => p.orbitId === orbit.id);
+      const isLeftCol = ringIdx % 2 === 0;
+      const lblX = orbitCount > 6 ? (isLeftCol ? CX - 10 : CX + 10) : CX;
+      const lblAnchor = orbitCount > 6 ? (isLeftCol ? 'end' : 'start') : 'middle';
+      const rowIdx = Math.floor(ringIdx / 2);
+      const lblY = orbitCount > 6 ? (CY + 162 + rowIdx * 21) : (CY + r + 3.5);
 
       orbitsSvg += `
         <path d="${arcPath(r, START_DEG, START_DEG + SWEEP_DEG)}" fill="none" stroke="${orbit.color}" stroke-width="1.05" opacity="0.32" />
-        <text x="${CX}" y="${(CY + r + 3.5).toFixed(1)}" text-anchor="middle" fill="${orbit.color}" opacity="0.92" font-size="${orbitCount > 8 ? 8.3 : 9.1}" font-weight="700" letter-spacing="0.06em">
+        <text x="${lblX}" y="${lblY.toFixed(1)}" text-anchor="${lblAnchor}" fill="${orbit.color}" opacity="0.94" font-size="${orbitCount > 8 ? 9.6 : 10.0}" font-weight="700" letter-spacing="0.05em">
           ${esc(orbit.shortName.toUpperCase())}
         </text>
       `;
@@ -515,8 +524,9 @@ export function renderAstrolabe(container, ctx) {
       });
 
       const minArcPx = planetR * 2.55;
-      const minFanDeg = Math.max(8.2, (minArcPx / r) * (180 / Math.PI));
-      const quinconceOffset = (ringIdx % 2 === 0 ? -1 : 1) * Math.min(5.2, minFanDeg * 0.48);
+      const minFanDeg = Math.max(8.5, (minArcPx / r) * (180 / Math.PI));
+      const quinconceMult = [-1, 0, 1][ringIdx % 3];
+      const quinconceOffset = quinconceMult * Math.min(7.8, minFanDeg * 0.68);
 
       const placeGroup = (group, baseDeg, mode) => {
         const n = group.length;

@@ -22,19 +22,19 @@ import {
   generatePersonalBriefing,
   shiftLabel
 } from './engine.js';
-import { renderAstrolabe, renderReadingGuideHtml } from './astrolabe.js?v=11.5';
-import { renderChronograph } from './chronograph.js?v=11.5';
-import { renderAtelier } from './atelier.js?v=11.5';
-import { createImporterController } from './importer.js?v=11.5';
-import { createMeditationController } from './meditate.js?v=11.5';
-import { renderPrintSheetHtml, renderPublishQrHtml } from './printSheet.js?v=11.5';
+import { renderAstrolabe, renderReadingGuideHtml } from './astrolabe.js?v=12.3';
+import { renderChronograph } from './chronograph.js?v=12.3';
+import { renderAtelier } from './atelier.js?v=12.3';
+import { createImporterController } from './importer.js?v=12.3';
+import { createMeditationController } from './meditate.js?v=12.3';
+import { renderPrintSheetHtml, renderPublishQrHtml, QR_ORBIT_IDS, QR_SHIFTS, QR_ASTRE_IDS } from './printSheet.js?v=12.3';
 
 const STORAGE_KEY = 'astrolabe_planetarium_v9_round';
 
 // Register offline iOS-ready Service Worker (`sw.js`) and auto-refresh ONLY on real upgrades (never on first install!)
 if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
   const hadController = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.register('./sw.js?v=11.5').then((reg) => reg.update()).catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=12.3').then((reg) => reg.update()).catch(() => {});
   let swReloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || swReloading) return;
@@ -70,14 +70,39 @@ function tryLoadFromUrlHash() {
     base.endMin = Number(parsed.n || (base.hasEvening ? 1305 : 1035));
     base.eveCutoffMin = Number(parsed.c || 1020);
     if (Array.isArray(parsed.st)) {
-      base.staff = parsed.st.map((row) => ({
-        id: row[0], name: row[1], orbitId: row[2], shift: row[3], astre: row[4],
-        lunchStart: row[5], lunchEnd: row[6], coveredBy: row[7], active: Boolean(row[8]),
-        leftAtMin: row[9] ?? null
-      }));
+      if (parsed.v === 2) {
+        base.staff = parsed.st.map((row, idx) => ({
+          id: `s${idx}`,
+          name: row[0],
+          orbitId: typeof row[1] === 'number' ? (QR_ORBIT_IDS[row[1]] || 'info') : row[1],
+          shift: typeof row[2] === 'number' ? (QR_SHIFTS[row[2]] || 'day') : row[2],
+          astre: typeof row[3] === 'number' ? (QR_ASTRE_IDS[row[3]] || 'terre') : row[3],
+          lunchStart: row[4] >= 0 ? row[4] : null,
+          lunchEnd: row[5] >= 0 ? row[5] : null,
+          coveredBy: typeof row[6] === 'number' && row[6] >= 0 ? `s${row[6]}` : null,
+          active: Boolean(row[7]),
+          leftAtMin: row[8] ?? null
+        }));
+      } else {
+        base.staff = parsed.st.map((row) => ({
+          id: row[0], name: row[1], orbitId: row[2], shift: row[3], astre: row[4],
+          lunchStart: row[5], lunchEnd: row[6], coveredBy: row[7], active: Boolean(row[8]),
+          leftAtMin: row[9] ?? null
+        }));
+      }
     }
     if (parsed.ov && typeof parsed.ov === 'object') {
-      base.showOverrides = parsed.ov;
+      if (parsed.v === 2) {
+        const ovOut = {};
+        Object.entries(parsed.ov).forEach(([sid, o]) => {
+          ovOut[sid] = {};
+          if (o.i != null) ovOut[sid].insideId = typeof o.i === 'number' ? `s${o.i}` : o.i;
+          if (o.o != null) ovOut[sid].outsideId = typeof o.o === 'number' ? `s${o.o}` : o.o;
+        });
+        base.showOverrides = ovOut;
+      } else {
+        base.showOverrides = parsed.ov;
+      }
     }
     if (parsed.gr && typeof parsed.gr === 'object') {
       ['voie_lactee', 'chaos'].forEach((k) => {
@@ -358,8 +383,8 @@ function renderAll() {
   elTimeSlider.value = String(Math.max(state.day.startMin, Math.min(state.day.endMin, Math.round(state.nowMin))));
   elTimeReadout.textContent = `${state.isLive ? 'LIVE' : 'SIM'} · ${formatTime(state.nowMin)}`;
 
-  // Hide evening preset buttons on 17h short days
-  document.getElementById('preset-1700')?.classList.toggle('hidden', !state.day.hasEvening);
+  // Hide evening preset buttons on 17h short days (and ALWAYS keep 17:00 Relève soir hidden in Public Mode!)
+  document.getElementById('preset-1700')?.classList.toggle('hidden', state.publicMode || !state.day.hasEvening);
   document.getElementById('preset-1830')?.classList.toggle('hidden', !state.day.hasEvening);
 
   // 1b. Live Operational Ticker right above Astrolabe (instant manager situational awareness!)
@@ -413,6 +438,7 @@ function renderAll() {
           <button class="pill-btn-xs ${state.filigrane ? 'is-active' : ''}" id="mo-filigrane">Filigrane</button>
           <button class="pill-btn-xs ${state.showDomeWaves ? 'is-active' : ''}" id="mo-waves">Syzygies</button>
           <button class="pill-btn-xs ${state.showExits ? 'is-active' : ''}" id="mo-exits">🚪 Sorties</button>
+          <button class="pill-btn-xs" id="mo-briefing">📋 Briefing</button>
         </div>
         <div class="mo-next">
           <span class="mo-badge ${st.badgeClass}">${esc(st.label)}</span>
@@ -437,6 +463,19 @@ function renderAll() {
       elMonOrbiteBar.querySelector('#mo-exits')?.addEventListener('click', () => {
         state.showExits = !state.showExits;
         renderAll();
+      });
+      elMonOrbiteBar.querySelector('#mo-briefing')?.addEventListener('click', () => {
+        const txt = generatePersonalBriefing(me, state.day, assignments, volantCircuits, groupTimeline);
+        openModal(
+          `Briefing personnel · ${me.name}`,
+          `<pre class="briefing-pre">${esc(txt)}</pre><div class="import-actions-row end"><button class="btn-primary" id="copy-brief-btn">📋 Copier ce briefing</button></div>`,
+          false
+        );
+        elModalBody.querySelector('#copy-brief-btn')?.addEventListener('click', () => {
+          navigator.clipboard?.writeText(txt).catch(() => {});
+          const btn = elModalBody.querySelector('#copy-brief-btn');
+          if (btn) btn.textContent = '✓ Briefing copié !';
+        });
       });
     }
   } else if (state.publicMode) {
@@ -697,7 +736,7 @@ function renderInspector(assignments, volantCircuits, groupTimeline) {
         <div class="dome-live-card" style="--dome-col:${color}">
           <div class="dome-live-head">
             <strong>${title}</strong>
-            <span class="dome-state">${current ? `EN PROJECTION · FIN ${formatTime(current.endTime)}` : justFinished ? `PRÉPA / ENTRÉE (15m · FIN ${formatTime(justFinished.endTime)})` : 'EN ATTENTE'}</span>
+            <span class="dome-state">${current ? `EN PROJECTION · FIN ${formatTime(current.endTime)}` : justFinished ? (state.publicMode ? 'OUVERTURE DES PORTES' : `PRÉPA / ENTRÉE (15m · FIN ${formatTime(justFinished.endTime)})`) : 'EN ATTENTE'}</span>
           </div>
           ${current
             ? `<div class="dome-show-now">${formatTime(current.time)}–${formatTime(current.endTime)} · ${esc(current.title)} <small>(${current.lang} · ${current.duration}m)</small>${!state.publicMode && current.groupSize ? ` <span class="gr-tag">★${current.groupSize}</span>` : ''}</div>${currCrew}`
@@ -828,7 +867,7 @@ function renderInspector(assignments, volantCircuits, groupTimeline) {
                   <div class="mini-tl-item ${isNow ? 'is-now' : ''}">
                     <span class="tl-time">${formatTime(s.time)}–${formatTime(s.endTime)}</span>
                     <div class="tl-main">
-                      <strong>${esc(s.title)}</strong> <small>(${s.lang} · ${s.duration}m)</small>
+                      <strong>${esc(s.title)}</strong> <small style="white-space:nowrap">(${s.lang} · ${s.duration}m)</small>
                       ${s.groupSize > 0 ? `<span class="gr-tag">★${s.groupSize}</span>` : ''}
                       <div class="tl-sub">${partnerName ? `Binôme : ${esc(partnerName)}` : ''}</div>
                     </div>
@@ -968,17 +1007,20 @@ function renderInspector(assignments, volantCircuits, groupTimeline) {
     elInspector.querySelector('#insp-meditate')?.addEventListener('click', () => openMeditation(person.astre));
   } else {
     elInspector.querySelector('#insp-astre-sel')?.addEventListener('change', (e) => {
+      pushUndo();
       person.astre = e.target.value;
       saveDay();
       renderAll();
     });
     elInspector.querySelector('#insp-rand-one')?.addEventListener('click', () => {
+      pushUndo();
       const rand = CELESTIAL_BODIES[Math.floor(Math.random() * CELESTIAL_BODIES.length)];
       person.astre = rand.id;
       saveDay();
       renderAll();
     });
     elInspector.querySelector('#insp-rand-all')?.addEventListener('click', () => {
+      pushUndo();
       const pool = [...DEFAULT_ASTRE_POOL].sort(() => Math.random() - 0.5);
       state.day.staff.forEach((p, idx) => {
         p.astre = pool[idx % pool.length];
@@ -994,7 +1036,9 @@ function openImportModal() {
   openModal('Importer le plan du jour (Photo / JSON)', '', true);
   createImporterController({
     modalBody: elModalBody,
+    currentDay: () => state.day,
     onLoadImportedDay: (imported) => {
+      pushUndo();
       state.day = {
         id: 'imported_' + Date.now(),
         label: `Import · ${imported.dateLabel}`,

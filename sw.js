@@ -4,7 +4,7 @@
 // - Persistent `voix-astrolabe-v1` audio cache with strict HTTP 206 / 416 range handling
 // ============================================================================
 
-const SHELL_CACHE = 'astrolabe-shell-v11-5';
+const SHELL_CACHE = 'astrolabe-shell-v12-3';
 const AUDIO_CACHE = 'voix-astrolabe-v1';
 
 const PLANET_ASSETS = [
@@ -21,6 +21,7 @@ const SHELL_ASSETS = [
   './index.html',
   './manifest.webmanifest',
   './styles/main.css',
+  './styles/meditation.css',
   './js/app.js',
   './js/astrolabe.js',
   './js/atelier.js',

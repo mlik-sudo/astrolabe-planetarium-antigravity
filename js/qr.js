@@ -1,6 +1,6 @@
 // ============================================================================
 // ZERO-DEPENDENCY ISO/IEC 18004 QR CODE SVG GENERATOR (Byte Mode, ECC Level L)
-// Supports Versions 1..20 (up to 858 UTF-8 bytes) — scannable on iOS Camera!
+// Supports Versions 1..25 (up to 1,273 UTF-8 bytes) — scannable on iOS Camera!
 // ============================================================================
 
 const GF_EXP = new Uint8Array(512);
@@ -73,7 +73,12 @@ const VERSION_TABLE = [
   [17, 815, 28, 1, 107, 5, 108],
   [18, 901, 30, 5, 120, 1, 121],
   [19, 991, 28, 3, 113, 4, 114],
-  [20, 1085, 28, 3, 107, 5, 108]
+  [20, 1085, 28, 3, 107, 5, 108],
+  [21, 1156, 28, 4, 116, 4, 117],
+  [22, 1258, 28, 2, 111, 7, 112],
+  [23, 1364, 30, 4, 121, 5, 122],
+  [24, 1474, 30, 6, 117, 4, 118],
+  [25, 1588, 26, 8, 106, 4, 107]
 ];
 
 const ALIGN_POS = [
@@ -81,7 +86,9 @@ const ALIGN_POS = [
   [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50],
   [6, 30, 54], [6, 32, 58], [6, 34, 62], [6, 26, 46, 66],
   [6, 26, 48, 70], [6, 26, 50, 74], [6, 30, 54, 78],
-  [6, 30, 56, 82], [6, 30, 58, 86], [6, 34, 62, 90]
+  [6, 30, 56, 82], [6, 30, 58, 86], [6, 34, 62, 90],
+  [6, 28, 50, 72, 94], [6, 26, 50, 74, 98], [6, 30, 54, 78, 102],
+  [6, 28, 54, 80, 106], [6, 32, 58, 84, 110]
 ];
 
 function bchFormatBits(mask) {
@@ -259,16 +266,68 @@ export function generateQrMatrix(text) {
     }
   }
 
-  // Apply Mask 0 ((r + c) % 2 === 0) — clean & fast
-  const mask = 0;
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      if (!isFunc[r][c] && (r + c) % 2 === 0) grid[r][c] ^= 1;
+  // Evaluate all 8 ISO/IEC 18004 masks (0..7) and select lowest-penalty pattern for fast iPhone scanning
+  const maskFn = (m, r, c) => {
+    switch (m) {
+      case 0: return (r + c) % 2 === 0;
+      case 1: return r % 2 === 0;
+      case 2: return c % 3 === 0;
+      case 3: return (r + c) % 3 === 0;
+      case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+      case 5: return ((r * c) % 2) + ((r * c) % 3) === 0;
+      case 6: return (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
+      default: return (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
+    }
+  };
+
+  const scoreGrid = (g) => {
+    let pen = 0;
+    let dark = 0;
+    for (let r = 0; r < size; r++) {
+      let runR = 1;
+      let runC = 1;
+      for (let c = 0; c < size; c++) {
+        dark += g[r][c];
+        if (c > 0) {
+          if (g[r][c] === g[r][c - 1]) runR++;
+          else { if (runR >= 5) pen += 3 + (runR - 5); runR = 1; }
+          if (g[c][r] === g[c - 1][r]) runC++;
+          else { if (runC >= 5) pen += 3 + (runC - 5); runC = 1; }
+        }
+        if (r < size - 1 && c < size - 1) {
+          const s = g[r][c] + g[r][c + 1] + g[r + 1][c] + g[r + 1][c + 1];
+          if (s === 0 || s === 4) pen += 3;
+        }
+      }
+      if (runR >= 5) pen += 3 + (runR - 5);
+      if (runC >= 5) pen += 3 + (runC - 5);
+    }
+    const k = Math.floor(Math.abs((dark * 100) / (size * size) - 50) / 5);
+    return pen + k * 10;
+  };
+
+  let bestMask = 0;
+  let bestScore = Infinity;
+  let bestGrid = null;
+  for (let m = 0; m < 8; m++) {
+    const cand = grid.map((row, r) => {
+      const copy = new Uint8Array(row);
+      for (let c = 0; c < size; c++) {
+        if (!isFunc[r][c] && maskFn(m, r, c)) copy[c] ^= 1;
+      }
+      return copy;
+    });
+    const sc = scoreGrid(cand);
+    if (sc < bestScore) {
+      bestScore = sc;
+      bestMask = m;
+      bestGrid = cand;
     }
   }
+  for (let r = 0; r < size; r++) grid[r] = bestGrid[r];
 
-  // Write format bits
-  const fbits = bchFormatBits(mask);
+  // Write format bits for bestMask
+  const fbits = bchFormatBits(bestMask);
   for (let i = 0; i < 6; i++) setFunc(8, i, (fbits >>> (14 - i)) & 1);
   setFunc(8, 7, (fbits >>> 8) & 1);
   setFunc(8, 8, (fbits >>> 7) & 1);
@@ -280,7 +339,7 @@ export function generateQrMatrix(text) {
   return { size, grid, version: ver };
 }
 
-export function renderQrSvg(text, px = 176) {
+export function renderQrSvg(text, px = 236) {
   const qr = generateQrMatrix(text);
   if (!qr) return null;
   const { size, grid } = qr;
@@ -290,5 +349,5 @@ export function renderQrSvg(text, px = 176) {
       if (grid[r][c]) d += `M${c},${r}h1v1h-1z`;
     }
   }
-  return `<svg viewBox="-4 -4 ${size + 8} ${size + 8}" width="${px}" height="${px}" style="background:#ffffff;border-radius:10px;display:block" shape-rendering="crispEdges"><path d="${d}" fill="#0b1124"/></svg>`;
+  return `<svg viewBox="-4 -4 ${size + 8} ${size + 8}" width="${px}" height="${px}" role="img" aria-label="QR Code scannable du plan" style="background:#ffffff;border-radius:10px;display:block;max-width:100%;height:auto" shape-rendering="crispEdges"><path d="${d}" fill="#0b1124"/></svg>`;
 }

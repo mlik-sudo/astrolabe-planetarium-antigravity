@@ -31,7 +31,9 @@ export function renderChronograph(container, ctx) {
   const span = Math.max(60, day.endMin - day.startMin);
   const pct = (m) => Math.max(0, Math.min(100, ((m - day.startMin) / span) * 100));
   const nowPct = pct(nowMin);
+  const trackMinPx = Math.max(1180, Math.round((span / 60) * 176));
   const byId = new Map(day.staff.map((p) => [p.id, p]));
+  container.classList.toggle('is-public-chrono', Boolean(publicMode));
 
   let rulerHtml = '';
   for (let m = Math.ceil(day.startMin / 60) * 60; m <= day.endMin; m += 60) {
@@ -48,14 +50,17 @@ export function renderChronograph(container, ctx) {
         const outsideName = !publicMode && s.outsideId ? byId.get(s.outsideId)?.name : '';
         const crewTxt =
           !publicMode && (insideName || outsideName)
-            ? `<div class="chrono-sub"><span class="ci-badge">I</span> ${esc(insideName || '?')} · <span class="ce-badge">E</span> ${esc(outsideName || '—')}</div>`
+            ? s.duration < 45
+              ? `<div class="chrono-sub"><span class="ci-badge">I</span> ${esc(insideName || '?')}</div>`
+              : `<div class="chrono-sub"><span class="ci-badge">I</span> ${esc(insideName || '?')} <span class="ce-badge">E</span> ${esc(outsideName || '—')}</div>`
             : '';
         const grBadge = !publicMode && s.groupSize > 0 ? `<span class="chrono-gr">★${s.groupSize}</span>` : '';
+        const titleLabel = !publicMode && s.duration < 45 && s.groupSize > 0 ? formatTime(s.time) : `${formatTime(s.time)} ${esc(s.title)}`;
         return `
           <div class="chrono-block ${s.lang === 'EN' ? 'is-en' : ''}"
             style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%;--blk-color:${color}"
-            title="${formatTime(s.time)}–${formatTime(s.endTime)} (${s.duration}m) · ${esc(s.title)} (${s.lang})${!publicMode && s.groupSize ? ` · ★ Groupe ${s.groupSize}` : ''}">
-            <div class="chrono-title"><span class="chrono-title-txt">${formatTime(s.time)}–${formatTime(s.endTime)} ${esc(s.title)}</span>${grBadge}</div>
+            title="${formatTime(s.time)}–${formatTime(s.endTime)} (${s.duration}m) · ${esc(s.title)} (${s.lang})${!publicMode && s.groupSize ? ` · ★ Groupe ${s.groupSize}` : ''}${!publicMode && (insideName || outsideName) ? ` · I:${insideName || '—'} / E:${outsideName || '—'}` : ''}">
+            <div class="chrono-title"><span class="chrono-title-txt">${titleLabel}</span>${grBadge}</div>
             ${crewTxt}
           </div>
         `;
@@ -91,26 +96,32 @@ export function renderChronograph(container, ctx) {
       const baseLeft = pct(shiftStart);
       const baseWidth = Math.max(2, pct(shiftEnd) - baseLeft);
 
-      const myShows = [...assignments.voie_lactee, ...assignments.chaos]
-        .filter((s) => s.insideId === p.id || s.outsideId === p.id)
+      const rawShows = [...assignments.voie_lactee, ...assignments.chaos].filter((s) => s.insideId === p.id || s.outsideId === p.id);
+      const rawReliefs = (volantCircuits.get(p.id) || []).filter((r) => !r.volantAbsent);
+
+      // Merge any relief overlapping a show on the same track (fixes double-stacking on volants like NOVA!)
+      const myShows = rawShows
         .map((s) => {
           const isIn = s.insideId === p.id;
           const col = s.theater === 'voie_lactee' ? '#78b4ff' : '#ff9666';
           const left = pct(s.time);
           const width = Math.max(2.4, pct(s.endTime) - left);
+          const ovRel = rawReliefs.find((r) => r.start < s.endTime && s.time < r.end);
+          const labelTxt = ovRel ? `⇄ ${esc(ovRel.targetName)} · ${formatTime(s.time)}` : formatTime(s.time);
+          const tip = `${formatTime(s.time)}–${formatTime(s.endTime)} (${s.duration}m) · ${esc(s.title)} (${isIn ? 'Intérieur' : 'Extérieur'})${ovRel ? ` · Relève ${esc(ovRel.targetName)}` : ''}`;
           return `
-            <div class="chrono-show-pill ${isIn ? 'is-inside' : 'is-outside'}"
+            <div class="chrono-show-pill ${isIn ? 'is-inside' : 'is-outside'} ${ovRel ? 'has-relief' : ''}"
               style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%;--blk-color:${col}"
-              title="${formatTime(s.time)}–${formatTime(s.endTime)} (${s.duration}m) · ${esc(s.title)} (${isIn ? 'Intérieur' : 'Extérieur'})">
+              title="${tip}">
               <span class="${isIn ? 'ci-badge' : 'ce-badge'}">${isIn ? 'I' : 'E'}</span>
-              <span>${formatTime(s.time)}</span>
+              <span class="chrono-pill-txt">${labelTxt}</span>
             </div>
           `;
         })
         .join('');
 
-      const reliefs = (volantCircuits.get(p.id) || [])
-        .filter((r) => !r.volantAbsent)
+      const reliefs = rawReliefs
+        .filter((r) => !rawShows.some((s) => r.start < s.endTime && s.time < r.end))
         .map((r) => {
           const left = pct(r.start);
           const width = Math.max(2.4, pct(r.end) - left);
@@ -240,23 +251,23 @@ export function renderChronograph(container, ctx) {
     `;
   }
 
-  container.innerHTML = `
-    <div class="chrono-wrap">
+  const timelineInnerHtml = `
+    <div class="chrono-wrap" style="min-width:${trackMinPx}px">
       <div class="chrono-sticky-top">
         <div class="chrono-header-row">
-          <div class="chrono-label">Piste · <strong style="color:#68d5ff">${formatTime(nowMin)}</strong></div>
+          <div class="chrono-label">${publicMode ? 'Horaire' : 'Piste'} · <strong style="color:#68d5ff">${formatTime(nowMin)}</strong></div>
           <div class="chrono-ruler">${rulerHtml}</div>
         </div>
-        ${renderDomeRow('🌌 Voie lactée (45m + 15m)', '#78b4ff', assignments.voie_lactee)}
-        ${renderDomeRow('☄️ Chaos (30m + 15m)', '#ff9666', assignments.chaos)}
+        ${renderDomeRow(publicMode ? '🌌 Voie lactée' : '🌌 Voie lactée (45m + 15m)', '#78b4ff', assignments.voie_lactee)}
+        ${renderDomeRow(publicMode ? '☄️ Chaos' : '☄️ Chaos (30m + 15m)', '#ff9666', assignments.chaos)}
         ${!publicMode
           ? `<div class="chrono-legend">
-              <span><em class="ci-badge">I</em> À l’intérieur</span>
-              <span><em class="ce-badge">E</em> À l’extérieur</span>
+              <span><em class="ci-badge">I</em> Intérieur</span>
+              <span><em class="ce-badge">E</em> Extérieur</span>
               <span><i class="lg-swatch lg-eclipse"></i> ☾ Pause + relève</span>
               <span><i class="lg-swatch" style="background:#5be2b4"></i> ⇄ Remplace</span>
               <span><strong style="color:#ffe499">★</strong> Groupe</span>
-              <span><i class="lg-swatch lg-dashed"></i> Horaire de quart déduit</span>
+              <span><i class="lg-swatch lg-dashed"></i> Quart</span>
             </div>`
           : ''}
       </div>
@@ -267,8 +278,23 @@ export function renderChronograph(container, ctx) {
           </div>`
         : ''}
     </div>
-    ${publicMode ? publicBoardHtml : ''}
   `;
+
+  container.innerHTML = publicMode
+    ? `${publicBoardHtml}<div class="chrono-timeline-scroll">${timelineInnerHtml}</div>`
+    : timelineInnerHtml;
+
+  // Auto-center the horizontal timeline around nowMin (13:30) immediately on open!
+  const scroller = publicMode ? container.querySelector('.chrono-timeline-scroll') : container;
+  if (scroller && !scroller.dataset.scrolledOnce) {
+    scroller.dataset.scrolledOnce = '1';
+    const centerNow = () => {
+      const targetX = (trackMinPx * (nowPct / 100)) - scroller.clientWidth * 0.42;
+      scroller.scrollLeft = Math.max(0, targetX);
+    };
+    centerNow();
+    requestAnimationFrame(centerNow);
+  }
 
   container.querySelectorAll('.chrono-row[data-person-id]').forEach((row) => {
     row.addEventListener('click', () => onSelectPerson(row.getAttribute('data-person-id')));
