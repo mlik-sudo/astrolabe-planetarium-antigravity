@@ -35,6 +35,7 @@ html, body {
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
+  overflow-x: clip;
 }
 
 .hidden { display: none !important; }
@@ -56,6 +57,7 @@ html, body {
   max-width: 1360px;
   margin: 0 auto;
   padding: calc(6px + var(--safe-top)) 12px calc(14px + var(--safe-bottom));
+  overflow-x: clip;
 }
 
 .app-header {
@@ -395,7 +397,7 @@ button {
   align-items: center;
   gap: 6px;
   overflow-x: auto;
-  padding: 2px 0;
+  padding: 4px 0;
   scrollbar-width: none;
 }
 .live-ops-ticker::-webkit-scrollbar { display: none; }
@@ -438,13 +440,15 @@ button {
   border-radius: var(--radius);
   padding: 8px 10px;
   position: relative;
+  display: flex;
+  flex-direction: column;
 }
 
 .astrolabe-hover-tip {
   position: absolute;
   top: 10px;
   left: 10px;
-  right: 46px;
+  right: 112px;
   padding: 6px 10px;
   border-radius: 10px;
   background: rgba(7, 12, 28, 0.92);
@@ -459,10 +463,10 @@ button {
 
 .zoom-controls {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 8px;
+  right: 8px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   gap: 4px;
   z-index: 5;
 }
@@ -529,9 +533,11 @@ button {
   display: flex;
   gap: 6px;
   overflow-x: auto;
-  padding: 2px 2px 6px;
-  scrollbar-width: thin;
+  padding: 2px 2px 4px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
+.quick-select-bar::-webkit-scrollbar { display: none; }
 
 .quick-chip {
   display: inline-flex;
@@ -671,7 +677,12 @@ button {
   overflow-x: auto;
   max-height: 62vh;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(147, 168, 203, 0.28) transparent;
 }
+.chrono-stage::-webkit-scrollbar { width: 5px; height: 5px; }
+.chrono-stage::-webkit-scrollbar-track { background: transparent; }
+.chrono-stage::-webkit-scrollbar-thumb { background: rgba(147, 168, 203, 0.28); border-radius: 999px; }
 
 .chrono-wrap { min-width: 720px; display: flex; flex-direction: column; }
 .chrono-sticky-top {
@@ -730,9 +741,10 @@ button {
 }
 
 .chrono-block.is-en { border-style: double; border-width: 2.5px; }
-.chrono-title { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chrono-title { display: flex; align-items: center; justify-content: space-between; gap: 3px; font-weight: 700; min-width: 0; }
+.chrono-title-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .chrono-sub { font-size: 9.5px; color: #dbe9ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 3px; }
-.chrono-gr { position: absolute; top: 2px; right: 3px; background: rgba(245, 199, 103, 0.28); color: #ffe79e; padding: 0 4px; border-radius: 4px; font-size: 9px; font-weight: 800; }
+.chrono-gr { flex-shrink: 0; background: rgba(245, 199, 103, 0.28); color: #ffe79e; padding: 0 4px; border-radius: 4px; font-size: 8.5px; font-weight: 800; line-height: 1.35; }
 
 .chrono-duty-bar {
   position: absolute;
@@ -1269,6 +1281,10 @@ button {
   flex-shrink: 0;
 }
 
+/* ---- RESPONSIVE BREAKPOINTS ---- */
+.desktop-only { display: none; }
+.mobile-only { display: inline-flex; }
+
 @media (min-width: 760px) {
   .desktop-only { display: inline-flex; }
   .mobile-only { display: none; }
@@ -1283,10 +1299,41 @@ button {
   input[type="text"], input[type="number"], input[type="password"], select, textarea {
     font-size: 16px !important;
   }
-  .icon-btn { width: 40px; height: 40px; }
+  .app-shell {
+    padding: 0 10px calc(16px + var(--safe-bottom));
+  }
+  .app-header {
+    top: 0;
+    margin: 0 -10px;
+    padding: calc(8px + var(--safe-top)) 12px 10px;
+    border-radius: 0 0 16px 16px;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    background: rgba(9, 15, 34, 0.94);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+  .brand-group { flex: 1; min-width: 0; gap: 8px; overflow: hidden; }
+  .header-row-1 { gap: 6px; }
+  .header-row-2 { flex-wrap: nowrap; gap: 6px; }
+  .icon-btn { width: 40px; height: 40px; flex-shrink: 0; }
   .zoom-btn { width: 36px; height: 36px; }
-  .pill-btn, .btn-meditate { min-height: 38px; }
+  .pill-btn, .btn-meditate { min-height: 38px; padding: 6px 10px; }
   .seg-btn, .preset-chip, .pill-btn-xs, .dur-btn { min-height: 34px; }
+  .astrolabe-stage { order: 1; }
+  .zoom-controls {
+    position: static;
+    order: 2;
+    flex-direction: row;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .astrolabe-hover-tip { right: 10px; }
+  .astrolabe-mini-legend { order: 3; }
+  .time-bar-top { gap: 6px; }
+  .time-btns { gap: 4px; }
 }
 
 @media (min-width: 1020px) {

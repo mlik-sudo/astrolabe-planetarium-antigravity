@@ -55,9 +55,8 @@ export function renderChronograph(container, ctx) {
           <div class="chrono-block ${s.lang === 'EN' ? 'is-en' : ''}"
             style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%;--blk-color:${color}"
             title="${formatTime(s.time)}–${formatTime(s.endTime)} (${s.duration}m) · ${esc(s.title)} (${s.lang})${!publicMode && s.groupSize ? ` · ★ Groupe ${s.groupSize}` : ''}">
-            <div class="chrono-title">${formatTime(s.time)}–${formatTime(s.endTime)} ${esc(s.title)}</div>
+            <div class="chrono-title"><span class="chrono-title-txt">${formatTime(s.time)}–${formatTime(s.endTime)} ${esc(s.title)}</span>${grBadge}</div>
             ${crewTxt}
-            ${grBadge}
           </div>
         `;
       })

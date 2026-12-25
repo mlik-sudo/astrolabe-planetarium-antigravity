@@ -4,7 +4,7 @@
 // - Persistent `voix-astrolabe-v1` audio cache with strict HTTP 206 / 416 range handling
 // ============================================================================
 
-const SHELL_CACHE = 'astrolabe-shell-v11-3';
+const SHELL_CACHE = 'astrolabe-shell-v11-4';
 const AUDIO_CACHE = 'voix-astrolabe-v1';
 
 const PLANET_ASSETS = [
@@ -149,6 +149,9 @@ self.addEventListener('fetch', (event) => {
         return res;
       }),
       new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000))
-    ]).catch(() => caches.match(request, { ignoreSearch: true }))
+    ]).catch(async () => {
+      const cached = await caches.match(request, { ignoreSearch: true });
+      return cached || fetch(request);
+    })
   );
 });

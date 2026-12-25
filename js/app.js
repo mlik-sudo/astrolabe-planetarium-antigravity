@@ -22,19 +22,19 @@ import {
   generatePersonalBriefing,
   shiftLabel
 } from './engine.js';
-import { renderAstrolabe, renderReadingGuideHtml } from './astrolabe.js?v=11.3';
-import { renderChronograph } from './chronograph.js?v=11.3';
-import { renderAtelier } from './atelier.js?v=11.3';
-import { createImporterController } from './importer.js?v=11.3';
-import { createMeditationController } from './meditate.js?v=11.3';
-import { renderPrintSheetHtml, renderPublishQrHtml } from './printSheet.js?v=11.3';
+import { renderAstrolabe, renderReadingGuideHtml } from './astrolabe.js?v=11.4';
+import { renderChronograph } from './chronograph.js?v=11.4';
+import { renderAtelier } from './atelier.js?v=11.4';
+import { createImporterController } from './importer.js?v=11.4';
+import { createMeditationController } from './meditate.js?v=11.4';
+import { renderPrintSheetHtml, renderPublishQrHtml } from './printSheet.js?v=11.4';
 
 const STORAGE_KEY = 'astrolabe_planetarium_v9_round';
 
 // Register offline iOS-ready Service Worker (`sw.js`) and auto-refresh ONLY on real upgrades (never on first install!)
 if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
   const hadController = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.register('./sw.js?v=11.3').then((reg) => reg.update()).catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=11.4').then((reg) => reg.update()).catch(() => {});
   let swReloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || swReloading) return;
@@ -329,9 +329,11 @@ function renderAll() {
   pubBtn.textContent = state.publicMode ? '👁 Coulisses' : '🌍 Public';
   document.getElementById('btn-public-mob')?.classList.toggle('is-active', state.publicMode);
   document.getElementById('btn-live').classList.toggle('is-active', state.isLive);
-  document.getElementById('btn-sim').classList.toggle('is-active', state.isSimulating);
+  const simBtn = document.getElementById('btn-sim');
+  simBtn.classList.toggle('is-active', state.isSimulating);
+  simBtn.textContent = state.isSimulating ? '⏸' : '▶';
+  simBtn.setAttribute('aria-label', state.isSimulating ? 'Mettre en pause la simulation' : 'Lancer la simulation');
   const speedTag = state.simSpeed === 5 ? '×300' : '×60';
-  document.getElementById('btn-sim').textContent = state.isSimulating ? `⏸ ${speedTag}` : `▶ ${speedTag}`;
   const speedBtn = document.getElementById('btn-sim-speed');
   if (speedBtn) {
     speedBtn.textContent = speedTag;
