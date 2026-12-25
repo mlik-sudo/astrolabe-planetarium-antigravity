@@ -314,14 +314,15 @@ export const MEDITATIONS = [
     featured: true,
     era: 'Mémoire ancienne',
     defaultRhythm: '4-6',
-    culturalWink: '« …là où les anciens projetaient le feu et la lutte, ne reste plus qu’un calme minéral… »',
+    culturalWink: 'Nergal · Mangala · Huǒxīng · Mars & Marc Aurèle — Du feu au silence minéral',
     culturalNote: 'Éclat rouge lié au feu et à la protection — Nergal à Babylone, Mangala en Inde, « étoile de feu » en Chine, et Mars à Rome, dont le jeune Marc Aurèle servit le culte.',
     subtitle: 'Mars — Légèreté, fer des étoiles et crépuscule bleu',
     droneHz: 110,
     steps: [
       {
         title: 'Gravité à 38 % — S’alléger',
-        text: `Portez maintenant votre attention sur le contact de votre corps avec le sol ou le coussin. Sentez la gravité qui vous maintient ici.
+        text: `Là où les anciens projetaient le feu et le dieu de la guerre, il ne reste ici qu’un vaste calme minéral.
+Portez maintenant votre attention sur le contact de votre corps avec le sol ou le coussin. Sentez la gravité qui vous maintient ici.
 Peu à peu, imaginez que cette attraction diminue doucement, comme si vous vous trouviez sur la planète rouge, où la gravité ne représente que 38 % de celle de la Terre. Votre corps reste parfaitement stable et ancré, mais il devient presque trois fois plus léger.
 Sentez vos épaules s’abaisser, libérées de leur charge.
 Votre mâchoire se desserre.
@@ -366,14 +367,15 @@ Gardez avec vous un peu de cette légèreté, de ce silence et de cette clarté 
     featured: true,
     era: 'Monde du télescope',
     defaultRhythm: '4-6',
-    culturalWink: '« …ce monde lointain, nommé par une enfant d’après le gardien de l’invisible, qui poursuit sa route indifférent aux étiquettes… »',
+    culturalWink: '1930 · Venetia Burney (11 ans) & New Horizons (2015) — Le cœur des confins',
     culturalNote: 'Découvert en 1930 et baptisé par Venetia Burney (11 ans) d’après le dieu de l’invisible ; en 2015, la sonde New Horizons a révélé son immense plaine glacée en forme de cœur.',
     subtitle: 'Pluton — Lointain, tendresse et brume bleue',
     droneHz: 98,
     steps: [
       {
         title: 'Aux confins — S’éloigner du bruit',
-        text: `Laissez-vous glisser loin, très loin. Au-delà de Mars. Au-delà des géantes. Jusqu’à un petit monde glacé, au bord du royaume des planètes.
+        text: `Rejoignez ce monde lointain, baptisé par une enfant d’après le gardien de l’invisible, qui poursuit sa route indifférent aux étiquettes.
+Laissez-vous glisser loin, très loin. Au-delà de Mars. Au-delà des géantes. Jusqu’à un petit monde glacé, au bord du royaume des planètes.
 Ici, le Soleil n’est plus qu’une étoile très brillante. Sa lumière a mis plus de cinq heures à venir.
 Les messages, les demandes, les bruits du jour mettraient autant de temps à vous rejoindre. Pour l’instant, aucun n’est arrivé.
 Sentez cette distance comme un repos. Tout existe encore. Tout peut attendre un peu.`,
@@ -423,14 +425,15 @@ Inspirez. Expirez. Et ouvrez les yeux.`,
     name: 'Terre',
     era: 'Mémoire ancienne',
     defaultRhythm: '5-5',
-    culturalWink: '« …ce sol que nos ancêtres appelaient mère, et que nos yeux savent aujourd’hui si mince dans le noir du ciel… »',
+    culturalWink: 'Gaïa · Pachamama · Prithvi · Geb — Sol nourricier & Earthrise (1968)',
     culturalNote: 'Honorée comme sol et matrice nourricière — Gaïa en Grèce, Pachamama dans les Andes, Prithvi en Inde, Geb en Égypte — avant le choc contemplatif d’Earthrise (1968).',
     subtitle: 'Terre — L’oasis bleue, le bouclier et le souffle vivant',
     droneHz: 128,
     steps: [
       {
         title: 'S’élever — Effet de surplomb',
-        text: `Inspirez lentement et imaginez-vous quitter le bruit des couloirs pour monter au-dessus des nuages.
+        text: `Songez un instant à ce sol que les anciens nommaient Gaïa ou mère nourricière, et que nos yeux savent aujourd’hui si mince dans le noir du ciel.
+Inspirez lentement et imaginez-vous quitter le bruit des couloirs pour monter au-dessus des nuages.
 Sous vos yeux apparaît la courbure lumineuse de la Terre : un bleu profond, des rubans de brume blanche, un silence immense.
 À cette altitude, les petits tracas du quart de travail retrouvent leur juste taille.`,
         fact: 'Les astronautes nomment « effet de surplomb » (Overview Effect) ce calme profond ressenti en voyant la fragilité de la Terre depuis l’orbite.'
@@ -466,14 +469,15 @@ Sentez vos appuis solides. Vous êtes bien là, ancré sur la plus rare des oasi
     name: 'Lune',
     era: 'Mémoire ancienne',
     defaultRhythm: '4-6',
-    culturalWink: '« …cette première horloge des anciens, qui croît et décroît sans jamais se hâter… »',
+    culturalWink: 'Séléné · Chang’e · Sîn · Chandra — Première horloge des nuits et des marées',
     culturalNote: 'Première horloge de l’humanité — tantôt féminine (Séléné, Artémis, Chang’e en Chine), tantôt masculine (Sîn en Mésopotamie, Khonsou en Égypte, Chandra en Inde).',
     subtitle: 'Lune — Silence absolu et rythme des marées',
     droneHz: 136,
     steps: [
       {
         title: 'Le vide silencieux — Repos auditif',
-        text: `Après les groupes, les caisses et les annonces dans les corridors, posez vos pieds imaginaires sur la poussière grise de la Lune.
+        text: `Voici cette première horloge des anciens, tour à tour déesse ou gardien des nuits, qui croît et décroît sans jamais se hâter.
+Après les groupes, les caisses et les annonces dans les corridors, posez vos pieds imaginaires sur la poussière grise de la Lune.
 Sans atmosphère, aucun son ne se propage. Offrez à vos oreilles et à votre système nerveux quelques secondes de silence minéral total.`,
         fact: 'En l’absence d’air pour transporter les vibrations, la surface lunaire baigne dans un silence absolu.'
       },
@@ -593,14 +597,15 @@ Sentez vos appuis, bougez doucement les doigts, et rouvrez les yeux en paix avec
     name: 'Saturne',
     era: 'Mémoire ancienne',
     defaultRhythm: '4-6',
-    culturalWink: '« …cet astre patient que les anciens nommaient le constant… »',
+    culturalWink: 'Kayamānu · Shani · Saturnales — L’étoile du centre et du temps long',
     culturalNote: 'Planète la plus lente visible à l’œil nu (~30 ans par orbite) : Kayamānu (« le constant ») à Babylone, les Saturnales romaines, Shani en Inde et l’étoile du centre en Chine.',
     subtitle: 'Saturne — Finesse des anneaux et harmonie orbitale',
     droneHz: 116,
     steps: [
       {
         title: 'L’illusion du lourd — Finesse de cristal',
-        text: `Contemplez les anneaux immenses de Saturne. De loin, ils paraissent massifs et solides.
+        text: `Entrez dans le rythme de cet astre patient que les anciens de Babylone nommaient le constant.
+Contemplez les anneaux immenses de Saturne. De loin, ils paraissent massifs et solides.
 Pourtant, ils sont plus fins qu’une feuille de papier à l’échelle de la planète. Ce qui semble immense dans une grosse journée peut souvent se traverser avec plus de légèreté.`,
         fact: 'Les anneaux principaux s’étendent sur 280 000 km de diamètre, mais ne mesurent souvent que 10 à 30 mètres d’épaisseur.'
       },
@@ -634,14 +639,15 @@ Laissez cette clarté tiède détendre votre regard et vos tempes.`,
     name: 'Jupiter',
     era: 'Mémoire ancienne',
     defaultRhythm: '5-5',
-    culturalWink: '« …ce géant que l’Antiquité associait à la sagesse et à l’ampleur du ciel… »',
+    culturalWink: 'Marduk · Zeus · Brihaspati · Mùxīng — Sagesse et cycle des douze années',
     culturalNote: 'Dieu souverain du ciel et de l’ordre (Marduk à Babylone, Zeus/Jupiter), figure de sagesse en Inde (Brihaspati) et repère du cycle de douze années (Mùxīng) en Chine.',
     subtitle: 'Jupiter — Grand espace, souffle ample et ancrage calme',
     droneHz: 92,
     steps: [
       {
         title: 'Respirer grand — Vaste horizon',
-        text: `Imaginez les rubans nuageux immenses de Jupiter qui s’étendent sur des dizaines de milliers de kilomètres.
+        text: `Ouvrez-vous à ce géant souverain que l’Antiquité associait à la sagesse et à l’ampleur du ciel.
+Imaginez les rubans nuageux immenses de Jupiter qui s’étendent sur des dizaines de milliers de kilomètres.
 Donnez de l’espace à votre respiration : inspirez largement jusque dans les côtes basses, expirez sans précipitation.`,
         fact: 'Jupiter est si vaste qu’elle pourrait contenir plus de 1 300 Terres en volume.'
       },
@@ -718,14 +724,15 @@ Sentez vos pieds ancrés, prenez une dernière expiration douce, et ouvrez les y
     name: 'Soleil',
     era: 'Mémoire ancienne',
     defaultRhythm: '5-5',
-    culturalWink: '« …ce foyer que tant de peuples ont salué chaque matin comme la source même de la vie… »',
+    culturalWink: 'Râ · Sūrya · Inti · Amaterasu · Saule — Source universelle du matin',
     culturalNote: 'Vénéré sur presque tous les continents comme source de vie et d’ordre — Râ en Égypte, Sūrya en Inde, Inti chez les Incas, mais aussi déesse solaire au Japon (Amaterasu) et chez les peuples baltes (Saule).',
     subtitle: 'Soleil — Chaleur posée et recharge lumineuse',
     droneHz: 146,
     steps: [
       {
         title: 'Cœur calme — Chaleur douce',
-        text: `Placez votre attention au centre de votre poitrine et imaginez une chaleur dorée, stable, jamais brûlante.
+        text: `Devant vous rayonne ce foyer que tant de civilisations, de Râ à Amaterasu, ont salué chaque matin comme la source même de la vie.
+Placez votre attention au centre de votre poitrine et imaginez une chaleur dorée, stable, jamais brûlante.
 Il suffit de quelques minutes de vraie pause pour recharger profondément votre attention.`,
         fact: 'Le Soleil représente 99,86 % de toute la masse du Système solaire.'
       },

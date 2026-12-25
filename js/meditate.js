@@ -10,8 +10,8 @@
 // - Web Audio `GainNode` mixer routing for true iOS Safari volume & smooth fades
 // ============================================================================
 
-import { MEDITATIONS, getPlanetImageUrl } from './celestial.js';
-import { createMeditationStage } from './meditationStage.js?v=13.2';
+import { MEDITATIONS, getPlanetImageUrl } from './celestial.js?v=13.3';
+import { createMeditationStage } from './meditationStage.js?v=13.3';
 
 const RHYTHMS = {
   '5-5': {
@@ -84,16 +84,16 @@ function splitSentences(text) {
 }
 
 const STUDIO_VOICE_MANIFEST = {
-  mars: { 1: './voix/mars-1.m4a', 2: './voix/mars-2.m4a', 3: './voix/mars-3.m4a', 4: './voix/mars-4.m4a', 5: './voix/mars-5.m4a' },
-  pluton: { 1: './voix/pluton-1.m4a', 2: './voix/pluton-2.m4a', 3: './voix/pluton-3.m4a', 4: './voix/pluton-4.m4a', 5: './voix/pluton-5.m4a' },
-  terre: { 1: './voix/terre-1.m4a', 2: './voix/terre-2.m4a', 3: './voix/terre-3.m4a', 4: './voix/terre-4.m4a', 5: './voix/terre-5.m4a' },
-  lune: { 1: './voix/lune-1.m4a', 2: './voix/lune-2.m4a', 3: './voix/lune-3.m4a', 4: './voix/lune-4.m4a', 5: './voix/lune-5.m4a' },
+  mars: { 1: './voix/mars-1.m4a?v=13.3', 2: './voix/mars-2.m4a', 3: './voix/mars-3.m4a', 4: './voix/mars-4.m4a', 5: './voix/mars-5.m4a' },
+  pluton: { 1: './voix/pluton-1.m4a?v=13.3', 2: './voix/pluton-2.m4a', 3: './voix/pluton-3.m4a', 4: './voix/pluton-4.m4a', 5: './voix/pluton-5.m4a' },
+  terre: { 1: './voix/terre-1.m4a?v=13.3', 2: './voix/terre-2.m4a', 3: './voix/terre-3.m4a', 4: './voix/terre-4.m4a', 5: './voix/terre-5.m4a' },
+  lune: { 1: './voix/lune-1.m4a?v=13.3', 2: './voix/lune-2.m4a', 3: './voix/lune-3.m4a', 4: './voix/lune-4.m4a', 5: './voix/lune-5.m4a' },
   mercure: { 1: './voix/mercure-1.m4a', 2: './voix/mercure-2.m4a', 3: './voix/mercure-3.m4a', 4: './voix/mercure-4.m4a', 5: './voix/mercure-5.m4a' },
   venus: { 1: './voix/venus-1.m4a', 2: './voix/venus-2.m4a', 3: './voix/venus-3.m4a', 4: './voix/venus-4.m4a', 5: './voix/venus-5.m4a' },
-  saturne: { 1: './voix/saturne-1.m4a', 2: './voix/saturne-2.m4a', 3: './voix/saturne-3.m4a', 4: './voix/saturne-4.m4a', 5: './voix/saturne-5.m4a' },
-  jupiter: { 1: './voix/jupiter-1.m4a', 2: './voix/jupiter-2.m4a', 3: './voix/jupiter-3.m4a', 4: './voix/jupiter-4.m4a', 5: './voix/jupiter-5.m4a' },
+  saturne: { 1: './voix/saturne-1.m4a?v=13.3', 2: './voix/saturne-2.m4a', 3: './voix/saturne-3.m4a', 4: './voix/saturne-4.m4a', 5: './voix/saturne-5.m4a' },
+  jupiter: { 1: './voix/jupiter-1.m4a?v=13.3', 2: './voix/jupiter-2.m4a', 3: './voix/jupiter-3.m4a', 4: './voix/jupiter-4.m4a', 5: './voix/jupiter-5.m4a' },
   neptune: { 1: './voix/neptune-1.m4a', 2: './voix/neptune-2.m4a', 3: './voix/neptune-3.m4a', 4: './voix/neptune-4.m4a', 5: './voix/neptune-5.m4a' },
-  soleil: { 1: './voix/soleil-1.m4a', 2: './voix/soleil-2.m4a', 3: './voix/soleil-3.m4a', 4: './voix/soleil-4.m4a', 5: './voix/soleil-5.m4a' }
+  soleil: { 1: './voix/soleil-1.m4a?v=13.3', 2: './voix/soleil-2.m4a', 3: './voix/soleil-3.m4a', 4: './voix/soleil-4.m4a', 5: './voix/soleil-5.m4a' }
 };
 
 function getStudioTrackUrl(id, stepNumber) {
