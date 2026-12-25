@@ -40,10 +40,13 @@ export function createMeditationStage(canvas, { onFrame } = {}) {
   let vueMode = 'commandes'; // 'commandes' | 'phrase' | 'image'
   let playing = true;
   let breathProgress = 0.5;
+  let skyLeft = 0;
+  let skyRight = w;
   let skyTop = 112;
   let skyBottom = 340;
   let hasSkyRect = false;
 
+  let smoothCx = w * 0.5;
   let smoothCy = h * 0.28;
   let smoothDia = 240;
   let smoothSpecial = 0.0;
@@ -104,15 +107,23 @@ export function createMeditationStage(canvas, { onFrame } = {}) {
 
   const resize = () => {
     dpr = Math.min(2, window.devicePixelRatio || 1);
-    w = Math.max(320, window.innerWidth);
-    h = Math.max(400, window.innerHeight);
+    w = Math.max(280, window.innerWidth);
+    h = Math.max(240, window.innerHeight);
     canvas.width = Math.floor(w * dpr);
     canvas.height = Math.floor(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!hasSkyRect) smoothCx = w * 0.5;
     if (reducedMotion) renderFrame(performance.now());
   };
   resize();
   window.addEventListener('resize', resize);
+  const onOrient = () => {
+    resize();
+    setTimeout(resize, 150);
+    setTimeout(resize, 380);
+  };
+  window.addEventListener('orientationchange', onOrient);
+  window.visualViewport?.addEventListener('resize', resize);
 
   function setState(next) {
     let changed = false;
@@ -138,6 +149,13 @@ export function createMeditationStage(canvas, { onFrame } = {}) {
     if (next.skyTop !== undefined && next.skyBottom !== undefined && next.skyBottom > next.skyTop + 40) {
       skyTop = next.skyTop;
       skyBottom = next.skyBottom;
+      if (next.skyLeft !== undefined && next.skyRight !== undefined && next.skyRight > next.skyLeft + 40) {
+        skyLeft = next.skyLeft;
+        skyRight = next.skyRight;
+      } else {
+        skyLeft = 0;
+        skyRight = w;
+      }
       hasSkyRect = true;
       changed = true;
     }
@@ -152,24 +170,28 @@ export function createMeditationStage(canvas, { onFrame } = {}) {
     if (vueMode === 'image') {
       const targetCy = h * 0.48;
       const base = Math.min(w * (isPortrait ? 0.72 : 0.48), h * 0.56, 420);
-      return { cy: targetCy, dia: isSaturn ? Math.min(w * 0.88, base * 1.24) : base };
+      return { cx: w * 0.5, cy: targetCy, dia: isSaturn ? Math.min(w * 0.88, base * 1.24) : base };
     }
     if (vueMode === 'phrase') {
       const targetCy = h * (isPortrait ? 0.37 : 0.39);
       const base = Math.min(w * (isPortrait ? 0.64 : 0.40), h * 0.44, 345);
-      return { cy: targetCy, dia: isSaturn ? Math.min(w * 0.84, base * 1.22) : base };
+      return { cx: w * 0.5, cy: targetCy, dia: isSaturn ? Math.min(w * 0.84, base * 1.22) : base };
     }
-    // 'commandes': mathematically centered inside the measured `.med-v11-sky` free space!
+    // 'commandes': mathematically centered in BOTH X and Y inside the measured `.med-v11-sky` free space!
+    const left = hasSkyRect && skyRight > skyLeft + 40 ? skyLeft : 0;
+    const right = hasSkyRect && skyRight > skyLeft + 40 ? skyRight : w;
     const top = hasSkyRect ? skyTop : h * 0.16;
     const bot = hasSkyRect ? skyBottom : h * 0.50;
-    const skyH = Math.max(120, bot - top);
-    // Reserve 28px at bottom of sky for the quiet breath chip so planet NEVER touches top bar or chip!
-    const usableH = Math.max(96, skyH - 34);
-    const targetCy = top + usableH * 0.5 + 4;
-    const maxBySky = usableH * (isSaturn ? 1.12 : 0.86);
-    const maxByW = w * (isSaturn ? 0.82 : 0.56);
-    const targetDia = Math.max(108, Math.min(maxBySky, maxByW, isSaturn ? 340 : 270));
-    return { cy: targetCy, dia: targetDia };
+    const skyW = Math.max(120, right - left);
+    const skyH = Math.max(100, bot - top);
+    // Reserve 30px at bottom of sky for the quiet breath chip so planet NEVER touches top bar or chip!
+    const usableH = Math.max(80, skyH - 32);
+    const targetCx = (left + right) * 0.5;
+    const targetCy = top + usableH * 0.5 + 2;
+    const maxBySky = usableH * (isSaturn ? 1.10 : 0.86);
+    const maxByW = skyW * (isSaturn ? 0.90 : 0.78);
+    const targetDia = Math.max(92, Math.min(maxBySky, maxByW, isSaturn ? 340 : 270));
+    return { cx: targetCx, cy: targetCy, dia: targetDia };
   }
 
   // Soft-edge offscreen cache for Pluto backlit haze (eliminates any hard circular clip boundary!)
@@ -214,14 +236,15 @@ export function createMeditationStage(canvas, { onFrame } = {}) {
     const isMoonEarthrise = astreId === 'lune' && stepIdx === 3;
     const isJupiterMoons = astreId === 'jupiter' && stepIdx === 3;
 
-    const { cy: targetCy, dia: targetDia } = computeTargets();
+    const { cx: targetCx, cy: targetCy, dia: targetDia } = computeTargets();
     const targetSpecial = (isMarsSunset || isPlutoHaze) ? 1.0 : 0.0;
-    const lerp = reducedMotion ? 1.0 : 0.08;
+    const lerp = reducedMotion ? 1.0 : 0.12;
+    smoothCx += (targetCx - smoothCx) * lerp;
     smoothCy += (targetCy - smoothCy) * lerp;
     smoothDia += (targetDia - smoothDia) * lerp;
     smoothSpecial += (targetSpecial - smoothSpecial) * (reducedMotion ? 1.0 : 0.12);
 
-    const cx = w * 0.5;
+    const cx = smoothCx;
     const cy = smoothCy;
     const breath = breathProgress;
 
@@ -545,6 +568,8 @@ export function createMeditationStage(canvas, { onFrame } = {}) {
     destroy() {
       if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
+      window.removeEventListener('orientationchange', onOrient);
+      window.visualViewport?.removeEventListener('resize', resize);
     }
   };
 }

@@ -11,7 +11,7 @@
 // ============================================================================
 
 import { MEDITATIONS, getPlanetImageUrl } from './celestial.js';
-import { createMeditationStage } from './meditationStage.js?v=12.5';
+import { createMeditationStage } from './meditationStage.js?v=12.6';
 
 const RHYTHMS = {
   '5-5': { label: 'Cohérence 5-5', short: '5–5', phases: [{ name: 'Inspirez', sec: 5, kind: 'in' }, { name: 'Expirez', sec: 5, kind: 'out' }] },
@@ -465,7 +465,7 @@ export function createMeditationController({ modalRoot, onClose }) {
     const skyEl = modalRoot.querySelector('#med-sky-tap');
     if (skyEl && vueMode === 'commandes') {
       const r = skyEl.getBoundingClientRect();
-      stage.setState({ astreId, stepIdx, vueMode, playing, skyTop: r.top, skyBottom: r.bottom });
+      stage.setState({ astreId, stepIdx, vueMode, playing, skyLeft: r.left, skyRight: r.right, skyTop: r.top, skyBottom: r.bottom });
     } else {
       stage.setState({ astreId, stepIdx, vueMode, playing });
     }
@@ -548,6 +548,8 @@ export function createMeditationController({ modalRoot, onClose }) {
     }
     if (resizeSkyHandler) {
       window.removeEventListener('resize', resizeSkyHandler);
+      window.removeEventListener('orientationchange', resizeSkyHandler);
+      window.visualViewport?.removeEventListener('resize', resizeSkyHandler);
       resizeSkyHandler = null;
     }
   }
@@ -950,8 +952,14 @@ export function createMeditationController({ modalRoot, onClose }) {
         }, 1000);
       }
 
-      resizeSkyHandler = () => measureAndSyncSky();
+      resizeSkyHandler = () => {
+        measureAndSyncSky();
+        setTimeout(measureAndSyncSky, 160);
+        setTimeout(measureAndSyncSky, 400);
+      };
       window.addEventListener('resize', resizeSkyHandler);
+      window.addEventListener('orientationchange', resizeSkyHandler);
+      window.visualViewport?.addEventListener('resize', resizeSkyHandler);
 
       keyHandler = (e) => {
         if (modalRoot.classList.contains('hidden')) return;
