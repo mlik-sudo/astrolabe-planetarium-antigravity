@@ -1,27 +1,51 @@
 // ============================================================================
-// GUIDED MEDITATION SANCTUARY V9 — FULL-BLEED COSMIC CANVAS + GLASS CARD
-// - Animated deep-space starfield & slow nebula canvas filling 100% viewport
-// - High-res photorealistic floating planet + Mars Step 4 blue sunset & Pluto Step 4 blue haze
-// - Poetic animated line reveal (never breaks click targets!) + collapsible Repère scientifique
-// - Multi-source audio: pre-recorded studio MP3 (`/voix/<id>-1.mp3`, cached offline via sw.js HTTP 206),
-//   local `.m4a/.mp3` upload, OR enhanced Web Speech API + 3-harmonic breathing space pad
-// - Mobile-first (iPhone 390px) sticky bottom controls + 👁 Contempler stillness mode
+// GUIDED MEDITATION SANCTUARY V11.2 — APPLE DESIGN AWARD CALIBER
+// - Monolithic 1.5px SF-Symbols-style vector SVG icons (ZERO raw UI emojis!)
+// - Strict 44x44pt Apple HIG mobile ergonomics across header, dock, step dots & mixer
+// - Dynamic `.med-v11-sky` measurement passed to `meditationStage.js` -> planet
+//   mathematically centered with ZERO top-bar or card collision on any viewport
+// - Single unified 120Hz rAF loop with cached DOM refs (ZERO per-frame querySelector)
+// - Pure `opacity: 0` stillness in `Contempler` + `pointerdown` mobile wake
+// - Body scroll lock (`overflow: hidden`) while open -> ZERO background scrollbar
+// - Web Audio `GainNode` mixer routing for true iOS Safari volume & smooth fades
 // ============================================================================
 
 import { MEDITATIONS, getPlanetImageUrl } from './celestial.js';
+import { createMeditationStage } from './meditationStage.js?v=11.3';
 
 const RHYTHMS = {
-  '5-5': { label: 'Cohérence 5-5', phases: [{ name: 'Inspirez', sec: 5 }, { name: 'Expirez', sec: 5 }] },
-  '4-6': { label: 'Calme 4-6', phases: [{ name: 'Inspirez', sec: 4 }, { name: 'Expirez', sec: 6 }] },
+  '5-5': { label: 'Cohérence 5-5', short: '5–5', phases: [{ name: 'Inspirez', sec: 5, kind: 'in' }, { name: 'Expirez', sec: 5, kind: 'out' }] },
+  '4-6': { label: 'Calme 4-6', short: '4–6', phases: [{ name: 'Inspirez', sec: 4, kind: 'in' }, { name: 'Expirez', sec: 6, kind: 'out' }] },
   '4-4-4-4': {
     label: 'Carré 4-4-4-4',
+    short: '4–4–4–4',
     phases: [
-      { name: 'Inspirez', sec: 4 },
-      { name: 'Retenez', sec: 4 },
-      { name: 'Expirez', sec: 4 },
-      { name: 'Pause', sec: 4 }
+      { name: 'Inspirez', sec: 4, kind: 'in' },
+      { name: 'Retenez', sec: 4, kind: 'hold_in' },
+      { name: 'Expirez', sec: 4, kind: 'out' },
+      { name: 'Pause', sec: 4, kind: 'hold_out' }
     ]
   }
+};
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+
+// Fine 1.5px monolithic vector icons (Apple SF Symbols aesthetic)
+const SVG_ICONS = {
+  play: '<svg class="med-ico" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.2 4.3a1 1 0 0 1 1.5-.86l8.4 5.2a1 1 0 0 1 0 1.72l-8.4 5.2A1 1 0 0 1 6.2 14.7V4.3z"/></svg>',
+  pause: '<svg class="med-ico" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="3.4" height="12" rx="1.2"/><rect x="11.6" y="4" width="3.4" height="12" rx="1.2"/></svg>',
+  micOn: '<svg class="med-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7.5" y="3" width="5" height="9" rx="2.5"/><path d="M4.5 9.8a5.5 5.5 0 0 0 11 0M10 15.3V18M7.5 18h5"/></svg>',
+  micOff: '<svg class="med-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7.5" y="3" width="5" height="9" rx="2.5"/><path d="M4.5 9.8a5.5 5.5 0 0 0 11 0M10 15.3V18M3 3l14 14"/></svg>',
+  soundOn: '<svg class="med-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h3l4.2-3.5v11L6.5 12h-3a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><path d="M13.5 7.2a4 4 0 0 1 0 5.6M15.8 5a7 7 0 0 1 0 10"/></svg>',
+  soundOff: '<svg class="med-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h3l4.2-3.5v11L6.5 12h-3a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><path d="M13.2 7.5l4.3 5M17.5 7.5l-4.3 5"/></svg>',
+  sliders: '<svg class="med-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14"/><circle cx="7" cy="5.5" r="2" fill="#0b1124"/><circle cx="13" cy="10" r="2" fill="#0b1124"/><circle cx="8.5" cy="14.5" r="2" fill="#0b1124"/></svg>',
+  sparkle: '<svg class="med-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.5l1.9 5.6 5.6 1.9-5.6 1.9L10 17.5l-1.9-5.6L2.5 10l5.6-1.9L10 2.5z"/></svg>',
+  eye: '<svg class="med-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 10s3-5.2 7.8-5.2S17.8 10 17.8 10s-3 5.2-7.8 5.2S2.2 10 2.2 10z"/><circle cx="10" cy="10" r="2.4"/></svg>',
+  menu: '<svg class="med-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 6h13M3.5 10h13M3.5 14h13"/></svg>',
+  close: '<svg class="med-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>',
+  prev: '<svg class="med-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.8L7.3 10l5.2 5.2"/></svg>',
+  next: '<svg class="med-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4.8L12.7 10l-5.2 5.2"/></svg>',
+  upload: '<svg class="med-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13V4.5M6.5 7.8L10 4.3l3.5 3.5M4 13.5v2a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2"/></svg>'
 };
 
 function esc(str) {
@@ -32,99 +56,96 @@ function esc(str) {
     .replace(/"/g, '&quot;');
 }
 
-// Explicit manifest of pre-recorded studio voice tracks in `./voix/` (avoids 404 console probes!)
-// Maps planet ID -> { [stepNumber 1..5]: './voix/<file>' }
-const STUDIO_VOICE_MANIFEST = {
-  mars: {
-    1: './voix/mars-1.m4a',
-    2: './voix/mars-2.m4a',
-    3: './voix/mars-3.m4a',
-    4: './voix/mars-4.m4a',
-    5: './voix/mars-5.m4a'
-  },
-  pluton: {
-    1: './voix/pluton-1.m4a',
-    2: './voix/pluton-2.m4a',
-    3: './voix/pluton-3.m4a',
-    4: './voix/pluton-4.m4a',
-    5: './voix/pluton-5.m4a'
-  },
-  terre: {
-    1: './voix/terre-1.m4a',
-    2: './voix/terre-2.m4a',
-    3: './voix/terre-3.m4a',
-    4: './voix/terre-4.m4a',
-    5: './voix/terre-5.m4a'
-  },
-  lune: {
-    1: './voix/lune-1.m4a',
-    2: './voix/lune-2.m4a',
-    3: './voix/lune-3.m4a',
-    4: './voix/lune-4.m4a',
-    5: './voix/lune-5.m4a'
-  },
-  saturne: {
-    1: './voix/saturne-1.m4a',
-    2: './voix/saturne-2.m4a',
-    3: './voix/saturne-3.m4a',
-    4: './voix/saturne-4.m4a',
-    5: './voix/saturne-5.m4a'
-  },
-  jupiter: {
-    1: './voix/jupiter-1.m4a',
-    2: './voix/jupiter-2.m4a',
-    3: './voix/jupiter-3.m4a',
-    4: './voix/jupiter-4.m4a',
-    5: './voix/jupiter-5.m4a'
-  },
-  soleil: {
-    1: './voix/soleil-1.m4a',
-    2: './voix/soleil-2.m4a',
-    3: './voix/soleil-3.m4a',
-    4: './voix/soleil-4.m4a',
-    5: './voix/soleil-5.m4a'
-  }
-};
-
-function hasStudioPlanet(id) {
-  const entry = STUDIO_VOICE_MANIFEST[id];
-  return Boolean(entry && Object.keys(entry).length > 0);
+function splitSentences(text) {
+  const parts = [];
+  String(text || '')
+    .split('\n')
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .forEach((para) => {
+      const segs = para.match(/[^.!?]+[.!?]+(?:\s*»)?|[^.!?]+$/g) || [para];
+      segs.forEach((s) => {
+        const clean = s.trim();
+        if (clean) parts.push(clean);
+      });
+    });
+  return parts;
 }
+
+const STUDIO_VOICE_MANIFEST = {
+  mars: { 1: './voix/mars-1.m4a', 2: './voix/mars-2.m4a', 3: './voix/mars-3.m4a', 4: './voix/mars-4.m4a', 5: './voix/mars-5.m4a' },
+  pluton: { 1: './voix/pluton-1.m4a', 2: './voix/pluton-2.m4a', 3: './voix/pluton-3.m4a', 4: './voix/pluton-4.m4a', 5: './voix/pluton-5.m4a' },
+  terre: { 1: './voix/terre-1.m4a', 2: './voix/terre-2.m4a', 3: './voix/terre-3.m4a', 4: './voix/terre-4.m4a', 5: './voix/terre-5.m4a' },
+  lune: { 1: './voix/lune-1.m4a', 2: './voix/lune-2.m4a', 3: './voix/lune-3.m4a', 4: './voix/lune-4.m4a', 5: './voix/lune-5.m4a' },
+  saturne: { 1: './voix/saturne-1.m4a', 2: './voix/saturne-2.m4a', 3: './voix/saturne-3.m4a', 4: './voix/saturne-4.m4a', 5: './voix/saturne-5.m4a' },
+  jupiter: { 1: './voix/jupiter-1.m4a', 2: './voix/jupiter-2.m4a', 3: './voix/jupiter-3.m4a', 4: './voix/jupiter-4.m4a', 5: './voix/jupiter-5.m4a' },
+  soleil: { 1: './voix/soleil-1.m4a', 2: './voix/soleil-2.m4a', 3: './voix/soleil-3.m4a', 4: './voix/soleil-4.m4a', 5: './voix/soleil-5.m4a' }
+};
 
 function getStudioTrackUrl(id, stepNumber) {
   return STUDIO_VOICE_MANIFEST[id]?.[stepNumber] || null;
 }
 
-// Studio-rendered wide-stereo planetary ambient loops in `./voix/amb-<id>.m4a`
 const SOUNDSCAPES = {
-  mars: { label: 'Crépuscule martien · nappe chaude & souffle doux', file: './voix/amb-mars.m4a' },
-  pluton: { label: 'Horizon bleu de Pluton · velours cristallin', file: './voix/amb-pluton.m4a' },
-  terre: { label: 'Oasis terrestre · houle d’océan apaisante', file: './voix/amb-terre.m4a' },
-  saturne: { label: 'Anneaux de Saturne · harmoniques dorées', file: './voix/amb-saturne.m4a' },
-  lune: { label: 'Silence lunaire · calme profond et feutré', file: './voix/amb-lune.m4a' },
-  jupiter: { label: 'Cathédrale jovienne · souffle ample et grave', file: './voix/amb-jupiter.m4a' },
+  mars: { label: 'Crépuscule martien · nappe chaude', file: './voix/amb-mars.m4a' },
+  pluton: { label: 'Horizon bleu · velours cristallin', file: './voix/amb-pluton.m4a' },
+  terre: { label: 'Oasis terrestre · houle d’océan', file: './voix/amb-terre.m4a' },
+  saturne: { label: 'Anneaux · harmoniques dorées', file: './voix/amb-saturne.m4a' },
+  lune: { label: 'Silence lunaire · calme feutré', file: './voix/amb-lune.m4a' },
+  jupiter: { label: 'Cathédrale jovienne · souffle ample', file: './voix/amb-jupiter.m4a' },
   soleil: { label: 'Chaleur solaire · résonance dorée', file: './voix/amb-soleil.m4a' }
 };
 
 export function createMeditationController({ modalRoot, onClose }) {
   let astreId = 'mars';
   let stepIdx = 0;
-  let durationMin = 3;
   let rhythmKey = '5-5';
+  let vueMode = 'commandes'; // 'commandes' | 'phrase' | 'image'
   let playing = true;
   let voiceOn = false;
   let soundOn = false;
   let voiceVol = 0.95;
   let soundVol = 0.38;
-  let contemplation = false;
-  let factOpen = true;
-  let elapsedSec = 0;
-  let breathSec = 0;
+  let factOpen = window.innerWidth >= 760;
+  let mixerOpen = false;
 
-  let timerHandle = null;
-  let rafHandle = null;
-  let resizeHandler = null;
+  let breathStartMs = performance.now();
+  let pausedBreathOffsetMs = 0;
+  let activeSentIdx = 0;
+  let pendingCinemaTxt = '';
+  let cinemaSwapTimer = null;
+  let idleTimer = null;
+  let reducedBreathTimer = null;
+  let wakeGuardUntil = 0;
+  let stage = null;
+  let keyHandler = null;
+  let pointerHandler = null;
+  let clickGuardHandler = null;
+  let outsideMixerHandler = null;
+  let resizeSkyHandler = null;
+  let prevBodyOverflow = '';
+  let prevHtmlOverflow = '';
+
+  // Cached DOM references updated on render() -> ZERO per-frame querySelector!
+  let cachedEls = {
+    horizonLine: null,
+    breathPhase: null,
+    breathSec: null,
+    cmdBreathPhase: null,
+    cmdBreathSec: null,
+    shell: null,
+    cinemaPhrase: null,
+    audioFill: null,
+    audioTime: null,
+    sentEls: []
+  };
+
+  // Web Audio GainNode routing (enables true volume mixing & smooth fades even on iOS Safari!)
   let audioCtx = null;
+  let voiceGainNode = null;
+  let ambGainNode = null;
+  const connectedMediaEls = new WeakSet();
+
   let ambAudio = null;
   let ambAstreId = null;
   let ambFadeHandle = null;
@@ -134,151 +155,72 @@ export function createMeditationController({ modalRoot, onClose }) {
   let customAudioUrl = null;
   let customAudioName = '';
 
-  function getCurrentMed() {
-    return MEDITATIONS.find((m) => m.id === astreId) || MEDITATIONS[0];
-  }
-
-  function syncElapsedToStep(idx) {
-    const med = getCurrentMed();
-    const totalSec = durationMin * 60;
-    elapsedSec = Math.floor((idx / med.steps.length) * totalSec);
-  }
-
-  function stopVoice() {
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    if (customAudio) customAudio.pause();
-    if (studioAudio) studioAudio.pause();
-  }
-
-  function fmtAudioSec(s) {
-    if (!Number.isFinite(s) || s < 0) return '0:00';
-    const m = Math.floor(s / 60);
-    const r = Math.floor(s % 60);
-    return `${m}:${String(r).padStart(2, '0')}`;
-  }
-
-  function updateTeleprompter() {
-    const activeAudio = customAudio || studioAudio;
-    const lines = modalRoot.querySelectorAll('.med-narrative .poetic-line');
-    const fill = modalRoot.querySelector('#med-audio-prog-fill');
-    const lbl = modalRoot.querySelector('#med-audio-time');
-    if (!activeAudio || !Number.isFinite(activeAudio.duration) || activeAudio.duration <= 0) {
-      if (fill) fill.style.width = '0%';
-      if (lbl) lbl.textContent = voiceOn ? 'Prêt · Tova Studio' : 'Voix en pause';
-      lines.forEach((el) => el.classList.remove('is-speaking', 'is-spoken'));
-      return;
-    }
-    const dur = activeAudio.duration;
-    const cur = Math.min(dur, activeAudio.currentTime || 0);
-    const pct = Math.max(0, Math.min(100, (cur / dur) * 100));
-    if (fill) fill.style.width = `${pct.toFixed(1)}%`;
-    if (lbl) lbl.textContent = `${fmtAudioSec(cur)} / ${fmtAudioSec(dur)} · Tova Studio`;
-
-    if (!lines.length) return;
-    // Weight each line proportionally to character length + breathing margin (excluding lead-in 0.9s & tail 4.5s)
-    const leadIn = 0.85;
-    const speakSpan = Math.max(1, dur - leadIn - 4.2);
-    const weights = Array.from(lines).map((el) => Math.max(18, (el.textContent || '').trim().length + 22));
-    const totalW = weights.reduce((a, b) => a + b, 0);
-    let acc = leadIn;
-    let activeIdx = -1;
-    for (let i = 0; i < lines.length; i++) {
-      const segDur = (weights[i] / totalW) * speakSpan;
-      if (cur >= acc && cur < acc + segDur) activeIdx = i;
-      acc += segDur;
-    }
-    if (cur >= acc) activeIdx = lines.length - 1;
-    lines.forEach((el, idx) => {
-      el.classList.toggle('is-speaking', voiceOn && !activeAudio.paused && idx === activeIdx);
-      el.classList.toggle('is-spoken', voiceOn && activeIdx > idx);
-    });
-  }
-
-  function speakCurrentStep() {
-    stopVoice();
-    if (!voiceOn || !playing) return;
-    if (customAudio) {
-      customAudio.volume = voiceVol;
-      customAudio.ontimeupdate = updateTeleprompter;
-      customAudio.play().catch(() => {});
-      return;
-    }
-    const studioUrl = getStudioTrackUrl(astreId, stepIdx + 1);
-    if (studioUrl) {
-      const nextKey = `${astreId}:${stepIdx + 1}`;
-      if (studioAudio && studioAudioKey === nextKey && !studioAudio.ended) {
-        studioAudio.volume = voiceVol;
-        studioAudio.play().catch(() => {});
-        return;
-      }
-      studioAudioKey = nextKey;
-      studioAudio = new Audio(studioUrl);
-      studioAudio.volume = voiceVol;
-      studioAudio.addEventListener('timeupdate', updateTeleprompter);
-      studioAudio.addEventListener('loadedmetadata', updateTeleprompter);
-      studioAudio.addEventListener('ended', () => {
-        if (!playing || !voiceOn) return;
-        const med = getCurrentMed();
-        if (stepIdx < med.steps.length - 1) {
-          stepIdx += 1;
-          syncElapsedToStep(stepIdx);
-          render();
-          playStepChime();
-          speakCurrentStep();
-        } else {
-          playing = false;
-          syncAudioPad();
-          render();
-        }
-      });
-      studioAudio.play().catch(() => {});
-      return;
-    }
-    if (!('speechSynthesis' in window)) return;
-    const med = getCurrentMed();
-    const st = med.steps[stepIdx];
-    const u = new SpeechSynthesisUtterance(`${st.title}. ${st.text}`);
-    u.lang = 'fr-CA';
-    u.rate = 0.86;
-    u.pitch = 0.95;
-    u.volume = voiceVol;
-    const voices = window.speechSynthesis.getVoices();
-    const fr = voices.find((v) => v.lang.startsWith('fr-CA')) || voices.find((v) => v.lang.startsWith('fr'));
-    if (fr) u.voice = fr;
-    window.speechSynthesis.speak(u);
-  }
-
-  function playStepChime() {
-    if (!soundOn) return;
+  function ensureAudioGraph() {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(220, now);
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.018 * Math.max(0.2, soundVol), now + 0.18);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 2.5);
+      if (!AC) return null;
+      if (!audioCtx) {
+        audioCtx = new AC();
+        voiceGainNode = audioCtx.createGain();
+        voiceGainNode.gain.value = voiceVol;
+        voiceGainNode.connect(audioCtx.destination);
+        ambGainNode = audioCtx.createGain();
+        ambGainNode.gain.value = soundVol;
+        ambGainNode.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
     } catch {
-      // Ignore audio errors
+      return null;
     }
   }
 
-  function fadeAmbVolume(targetVol, pauseOnZero = false) {
-    if (!ambAudio) return;
+  function routeThroughGain(audioEl, channel, fallbackVol) {
+    try {
+      const ctx = ensureAudioGraph();
+      const gainNode = channel === 'voice' ? voiceGainNode : ambGainNode;
+      if (ctx && gainNode && !connectedMediaEls.has(audioEl)) {
+        const src = ctx.createMediaElementSource(audioEl);
+        src.connect(gainNode);
+        connectedMediaEls.add(audioEl);
+        audioEl.volume = 1;
+        return true;
+      }
+      if (connectedMediaEls.has(audioEl)) return true;
+    } catch {
+      // Fallback to native element volume
+    }
+    audioEl.volume = Math.max(0, Math.min(1, fallbackVol));
+    return false;
+  }
+
+  function applyVoiceVolume() {
+    if (voiceGainNode && audioCtx) {
+      voiceGainNode.gain.setTargetAtTime(voiceVol, audioCtx.currentTime, 0.04);
+    }
+    if (customAudio && !connectedMediaEls.has(customAudio)) customAudio.volume = voiceVol;
+    if (studioAudio && !connectedMediaEls.has(studioAudio)) studioAudio.volume = voiceVol;
+  }
+
+  function applyAmbVolume(target, rampSec = 0.08, pauseOnZero = false) {
     if (ambFadeHandle) {
       clearInterval(ambFadeHandle);
       ambFadeHandle = null;
     }
+    if (ambAudio && connectedMediaEls.has(ambAudio) && ambGainNode && audioCtx) {
+      const now = audioCtx.currentTime;
+      ambGainNode.gain.cancelScheduledValues(now);
+      ambGainNode.gain.setTargetAtTime(Math.max(0.0001, target), now, rampSec);
+      if (pauseOnZero && target <= 0.001) {
+        ambFadeHandle = setTimeout(() => {
+          if (ambAudio && (!soundOn || !playing)) ambAudio.pause();
+        }, Math.round(rampSec * 3200));
+      }
+      return;
+    }
+    if (!ambAudio) return;
     const startVol = ambAudio.volume;
-    const steps = 16;
+    const steps = 14;
     let step = 0;
     ambFadeHandle = setInterval(() => {
       step += 1;
@@ -287,22 +229,63 @@ export function createMeditationController({ modalRoot, onClose }) {
         ambFadeHandle = null;
         return;
       }
-      const ratio = step / steps;
-      const v = Math.max(0, Math.min(1, startVol + (targetVol - startVol) * ratio));
-      ambAudio.volume = v;
+      ambAudio.volume = Math.max(0, Math.min(1, startVol + (target - startVol) * (step / steps)));
       if (step >= steps) {
         clearInterval(ambFadeHandle);
         ambFadeHandle = null;
-        if (pauseOnZero && targetVol <= 0.001) {
-          ambAudio.pause();
-        }
+        if (pauseOnZero && target <= 0.001) ambAudio.pause();
       }
     }, 35);
   }
 
+  function getCurrentMed() {
+    return MEDITATIONS.find((m) => m.id === astreId) || MEDITATIONS[0];
+  }
+
+  function fmtSec(s) {
+    if (!Number.isFinite(s) || s < 0) return '0:00';
+    const m = Math.floor(s / 60);
+    const r = Math.floor(s % 60);
+    return `${m}:${String(r).padStart(2, '0')}`;
+  }
+
+  function stopVoice(resetTrack = false) {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (customAudio) customAudio.pause();
+    if (studioAudio) {
+      studioAudio.pause();
+      if (resetTrack) {
+        studioAudio = null;
+        studioAudioKey = '';
+      }
+    }
+  }
+
+  function playStepChime() {
+    if (!soundOn) return;
+    try {
+      const ctx = ensureAudioGraph();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(220, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.013 * Math.max(0.2, soundVol), now + 0.22);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.5);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 2.6);
+    } catch {
+      // Ignore
+    }
+  }
+
   function syncAudioPad() {
     if (!soundOn || !playing) {
-      if (ambAudio) fadeAmbVolume(0, true);
+      if (ambAudio) applyAmbVolume(0, 0.25, true);
       return;
     }
     const sc = SOUNDSCAPES[astreId] || SOUNDSCAPES.mars;
@@ -313,100 +296,226 @@ export function createMeditationController({ modalRoot, onClose }) {
       }
       ambAudio = new Audio(sc.file);
       ambAudio.loop = true;
-      ambAudio.volume = 0.001;
       ambAstreId = astreId;
+      routeThroughGain(ambAudio, 'amb', 0.001);
     }
-    if (ambAudio.paused) {
-      ambAudio.play().catch(() => {});
-    }
-    fadeAmbVolume(Math.max(0.04, Math.min(1, soundVol)), false);
+    if (ambAudio.paused) ambAudio.play().catch(() => {});
+    applyAmbVolume(Math.max(0.04, Math.min(1, soundVol)), 0.35, false);
   }
 
-  function startBackdropCanvas() {
-    if (rafHandle) cancelAnimationFrame(rafHandle);
-    const canvas = modalRoot.querySelector('#med-cosmos-bg');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    const resize = () => {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.floor(window.innerWidth * dpr);
-      canvas.height = Math.floor(window.innerHeight * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-    if (resizeHandler) window.removeEventListener('resize', resizeHandler);
-    resizeHandler = resize;
-    window.addEventListener('resize', resizeHandler);
-    const stars = Array.from({ length: 120 }, (_, i) => ({
-      x: ((i * 197.3) % 1),
-      y: ((i * 313.7) % 1),
-      r: i % 8 === 0 ? 1.8 : i % 3 === 0 ? 1.1 : 0.7,
-      phase: i * 0.63,
-      speed: 0.012 + (i % 5) * 0.005
-    }));
-    let tick = 0;
-    const draw = () => {
-      tick += 1;
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      ctx.clearRect(0, 0, w, h);
+  function updateTeleprompter() {
+    const med = getCurrentMed();
+    const st = med.steps[stepIdx] || med.steps[0];
+    const sentences = splitSentences(st.text);
+    const activeAudio = customAudio || studioAudio;
+    const { sentEls, audioFill, audioTime, cinemaPhrase } = cachedEls;
 
-      const med = getCurrentMed();
-      const st = med.steps[stepIdx] || med.steps[0];
-      const isBlueFx = st.visualEffect === 'marsBlueHalo' || st.visualEffect === 'plutoBacklit';
-      const nebula = ctx.createRadialGradient(
-        w * (0.5 + (reducedMotion ? 0 : 0.04 * Math.sin(tick * 0.004))),
-        h * 0.28,
-        30,
-        w * 0.5,
-        h * 0.35,
-        Math.max(w, h) * 0.72
-      );
-      if (isBlueFx) {
-        nebula.addColorStop(0, 'rgba(92, 178, 255, 0.28)');
-        nebula.addColorStop(0.5, 'rgba(20, 42, 92, 0.22)');
-        nebula.addColorStop(1, 'rgba(4, 7, 18, 0)');
-      } else {
-        nebula.addColorStop(0, 'rgba(104, 130, 210, 0.22)');
-        nebula.addColorStop(0.5, 'rgba(28, 34, 78, 0.18)');
-        nebula.addColorStop(1, 'rgba(4, 7, 18, 0)');
+    if (!activeAudio || !Number.isFinite(activeAudio.duration) || activeAudio.duration <= 0) {
+      if (audioFill) audioFill.style.width = '0%';
+      if (audioTime) audioTime.textContent = voiceOn ? 'Chargement · Tova…' : 'Voix studio Tova prête';
+      sentEls.forEach((el, idx) => {
+        el.classList.toggle('is-speaking', idx === 0 && !voiceOn);
+        el.classList.remove('is-spoken');
+      });
+      if (cinemaPhrase && sentences.length) {
+        const preview = sentences[Math.min(activeSentIdx, sentences.length - 1)] || sentences[0];
+        if (pendingCinemaTxt !== preview && cinemaPhrase.textContent !== preview) {
+          pendingCinemaTxt = preview;
+          cinemaPhrase.textContent = preview;
+        }
       }
-      ctx.fillStyle = nebula;
-      ctx.fillRect(0, 0, w, h);
+      return;
+    }
 
-      for (const s of stars) {
-        const a = reducedMotion ? 0.42 : 0.15 + 0.5 * (0.5 + 0.5 * Math.sin(tick * s.speed + s.phase));
-        ctx.fillStyle = `rgba(220, 236, 255, ${a.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
-        ctx.fill();
+    const dur = activeAudio.duration;
+    const cur = Math.min(dur, activeAudio.currentTime || 0);
+    if (audioFill) audioFill.style.width = `${Math.max(0, Math.min(100, (cur / dur) * 100)).toFixed(1)}%`;
+    if (audioTime) audioTime.textContent = `${fmtSec(cur)} / ${fmtSec(dur)} · Tova`;
+
+    if (!sentences.length) return;
+    const leadIn = 0.85;
+    const speakSpan = Math.max(1, dur - leadIn - 4.0);
+    const weights = sentences.map((s) => Math.max(16, s.length + 24));
+    const totalW = weights.reduce((a, b) => a + b, 0);
+    let acc = leadIn;
+    let idx = 0;
+    for (let i = 0; i < sentences.length; i++) {
+      const segDur = (weights[i] / totalW) * speakSpan;
+      if (cur >= acc && cur < acc + segDur) {
+        idx = i;
+        break;
       }
-      if (!reducedMotion) rafHandle = requestAnimationFrame(draw);
-    };
-    rafHandle = requestAnimationFrame(draw);
+      if (cur >= acc + segDur) idx = i;
+      acc += segDur;
+    }
+
+    const changed = idx !== activeSentIdx;
+    activeSentIdx = idx;
+
+    sentEls.forEach((el, i) => {
+      const isNow = voiceOn && !activeAudio.paused && i === idx;
+      el.classList.toggle('is-speaking', isNow);
+      el.classList.toggle('is-spoken', voiceOn && i < idx);
+      if (changed && isNow && vueMode === 'commandes') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    });
+
+    if (cinemaPhrase) {
+      const targetTxt = sentences[idx] || sentences[0];
+      if (targetTxt !== pendingCinemaTxt && cinemaPhrase.textContent !== targetTxt) {
+        pendingCinemaTxt = targetTxt;
+        if (cinemaSwapTimer) clearTimeout(cinemaSwapTimer);
+        cinemaPhrase.classList.add('is-swapping');
+        cinemaSwapTimer = setTimeout(() => {
+          if (!cinemaPhrase.isConnected) return;
+          cinemaPhrase.textContent = targetTxt;
+          cinemaPhrase.classList.remove('is-swapping');
+        }, 220);
+      }
+    }
   }
 
-  function teardownAudio() {
-    stopVoice();
+  function speakCurrentStep() {
+    stopVoice(false);
+    if (!voiceOn || !playing) return;
+    if (customAudio) {
+      routeThroughGain(customAudio, 'voice', voiceVol);
+      applyVoiceVolume();
+      customAudio.ontimeupdate = updateTeleprompter;
+      customAudio.play().catch(() => {});
+      return;
+    }
+    const studioUrl = getStudioTrackUrl(astreId, stepIdx + 1);
+    if (studioUrl) {
+      const nextKey = `${astreId}:${stepIdx + 1}`;
+      if (studioAudio && studioAudioKey === nextKey && !studioAudio.ended) {
+        applyVoiceVolume();
+        studioAudio.play().catch(() => {});
+        updateTeleprompter();
+        return;
+      }
+      studioAudioKey = nextKey;
+      studioAudio = new Audio(studioUrl);
+      routeThroughGain(studioAudio, 'voice', voiceVol);
+      applyVoiceVolume();
+      studioAudio.addEventListener('timeupdate', updateTeleprompter);
+      studioAudio.addEventListener('loadedmetadata', updateTeleprompter);
+      studioAudio.addEventListener('ended', () => {
+        if (!playing || !voiceOn) return;
+        const med = getCurrentMed();
+        if (stepIdx < med.steps.length - 1) {
+          stepIdx += 1;
+          activeSentIdx = 0;
+          pendingCinemaTxt = '';
+          render();
+          playStepChime();
+          speakCurrentStep();
+        } else {
+          playing = false;
+          syncAudioPad();
+          render();
+        }
+      });
+      studioAudio.play().catch(() => {});
+    }
+  }
+
+  function getContinuousBreath(nowMs) {
+    const phases = RHYTHMS[rhythmKey].phases;
+    const totalMs = phases.reduce((acc, p) => acc + p.sec * 1000, 0);
+    const elapsed = playing ? (nowMs - breathStartMs + pausedBreathOffsetMs) : pausedBreathOffsetMs;
+    let pos = ((elapsed % totalMs) + totalMs) % totalMs;
+    for (const ph of phases) {
+      const phMs = ph.sec * 1000;
+      if (pos < phMs) {
+        const frac = pos / phMs;
+        let progress = 0.5;
+        if (ph.kind === 'in') progress = 0.5 - 0.5 * Math.cos(Math.PI * frac);
+        else if (ph.kind === 'hold_in') progress = 1.0;
+        else if (ph.kind === 'out') progress = 0.5 + 0.5 * Math.cos(Math.PI * frac);
+        else progress = 0.0;
+        const left = Math.max(1, Math.ceil((phMs - pos) / 1000));
+        return { name: ph.name, left, progress };
+      }
+      pos -= phMs;
+    }
+    return { name: 'Inspirez', left: 5, progress: 0.5 };
+  }
+
+  // Called once per frame inside the SINGLE stage rAF loop (zero extra rAF, zero querySelector!)
+  function handleStageFrame(nowMs) {
+    const b = getContinuousBreath(nowMs);
+    const { horizonLine, breathPhase, breathSec, cmdBreathPhase, cmdBreathSec } = cachedEls;
+    if (horizonLine) {
+      horizonLine.style.transform = `scaleX(${(0.16 + b.progress * 0.84).toFixed(4)})`;
+      horizonLine.style.opacity = (0.45 + b.progress * 0.55).toFixed(3);
+    }
+    const upName = b.name.toUpperCase();
+    const secTxt = `· ${b.left} s`;
+    if (breathPhase && breathPhase.textContent !== upName) breathPhase.textContent = upName;
+    if (breathSec && breathSec.textContent !== secTxt) breathSec.textContent = secTxt;
+    if (cmdBreathPhase && cmdBreathPhase.textContent !== upName) cmdBreathPhase.textContent = upName;
+    if (cmdBreathSec && cmdBreathSec.textContent !== secTxt) cmdBreathSec.textContent = secTxt;
+    return b.progress;
+  }
+
+  function measureAndSyncSky() {
+    if (!stage) return;
+    const skyEl = modalRoot.querySelector('#med-sky-tap');
+    if (skyEl && vueMode === 'commandes') {
+      const r = skyEl.getBoundingClientRect();
+      stage.setState({ astreId, stepIdx, vueMode, playing, skyTop: r.top, skyBottom: r.bottom });
+    } else {
+      stage.setState({ astreId, stepIdx, vueMode, playing });
+    }
+  }
+
+  function bumpWakeImmersion(fromPointerDown = false) {
+    if (vueMode === 'commandes') return;
+    if (fromPointerDown && cachedEls.shell?.classList.contains('is-quiet-ui')) {
+      // Prevent an accidental ghost-click on an invisible top button when tapping to wake Contempler!
+      wakeGuardUntil = performance.now() + 260;
+    }
+    if (cachedEls.shell) cachedEls.shell.classList.remove('is-quiet-ui');
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      if (cachedEls.shell && vueMode !== 'commandes') cachedEls.shell.classList.add('is-quiet-ui');
+    }, 3200);
+  }
+
+  function setVueMode(nextMode) {
+    vueMode = nextMode;
+    mixerOpen = false;
+    pendingCinemaTxt = '';
+    render();
+    if (vueMode !== 'commandes') bumpWakeImmersion();
+  }
+
+  function teardown() {
+    stopVoice(true);
+    document.body.style.overflow = prevBodyOverflow;
+    document.documentElement.style.overflow = prevHtmlOverflow;
+    if (cinemaSwapTimer) clearTimeout(cinemaSwapTimer);
     if (customAudioUrl) {
       URL.revokeObjectURL(customAudioUrl);
       customAudioUrl = null;
     }
-    if (timerHandle) {
-      clearInterval(timerHandle);
-      timerHandle = null;
+    if (idleTimer) {
+      clearTimeout(idleTimer);
+      idleTimer = null;
     }
-    if (resizeHandler) {
-      window.removeEventListener('resize', resizeHandler);
-      resizeHandler = null;
+    if (reducedBreathTimer) {
+      clearInterval(reducedBreathTimer);
+      reducedBreathTimer = null;
     }
-    if (rafHandle) {
-      cancelAnimationFrame(rafHandle);
-      rafHandle = null;
+    if (stage) {
+      stage.destroy();
+      stage = null;
     }
     if (ambFadeHandle) {
       clearInterval(ambFadeHandle);
+      clearTimeout(ambFadeHandle);
       ambFadeHandle = null;
     }
     if (ambAudio) {
@@ -417,172 +526,300 @@ export function createMeditationController({ modalRoot, onClose }) {
     if (audioCtx) {
       audioCtx.close().catch(() => {});
       audioCtx = null;
+      voiceGainNode = null;
+      ambGainNode = null;
     }
-  }
-
-  function getBreathState() {
-    const phases = RHYTHMS[rhythmKey].phases;
-    const totalCycle = phases.reduce((acc, p) => acc + p.sec, 0);
-    let pos = breathSec % totalCycle;
-    for (const ph of phases) {
-      if (pos < ph.sec) {
-        return { name: ph.name, left: ph.sec - pos, expanding: ph.name === 'Inspirez' || ph.name === 'Retenez' };
-      }
-      pos -= ph.sec;
+    if (keyHandler) {
+      document.removeEventListener('keydown', keyHandler, true);
+      keyHandler = null;
     }
-    return { name: 'Inspirez', left: 5, expanding: true };
-  }
-
-  function updateVisualsOnly() {
-    const totalSec = durationMin * 60;
-    const pct = Math.min(100, (elapsedSec / totalSec) * 100);
-    const bar = modalRoot.querySelector('#med-progress-fill');
-    if (bar) bar.style.width = `${pct.toFixed(1)}%`;
-
-    const rem = Math.max(0, totalSec - elapsedSec);
-    const remEl = modalRoot.querySelector('#med-timer-lbl');
-    if (remEl) remEl.textContent = `${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, '0')}`;
-
-    const b = getBreathState();
-    const bLbl = modalRoot.querySelector('#med-breath-lbl');
-    const bRing = modalRoot.querySelector('#med-breath-ring');
-    if (bLbl) bLbl.textContent = `${b.name} · ${b.left} s`;
-    if (bRing) bRing.classList.toggle('is-expanding', b.expanding && playing);
+    if (pointerHandler) {
+      modalRoot.removeEventListener('pointermove', pointerHandler);
+      modalRoot.removeEventListener('pointerdown', pointerHandler);
+      pointerHandler = null;
+    }
+    if (clickGuardHandler) {
+      modalRoot.removeEventListener('click', clickGuardHandler, true);
+      clickGuardHandler = null;
+    }
+    if (outsideMixerHandler) {
+      modalRoot.removeEventListener('pointerdown', outsideMixerHandler);
+      outsideMixerHandler = null;
+    }
+    if (resizeSkyHandler) {
+      window.removeEventListener('resize', resizeSkyHandler);
+      resizeSkyHandler = null;
+    }
   }
 
   function render() {
     const med = getCurrentMed();
     const st = med.steps[stepIdx] || med.steps[0];
-    const totalSec = durationMin * 60;
-    const rem = Math.max(0, totalSec - elapsedSec);
-    const imgUrl = getPlanetImageUrl(astreId, st.visualEffect || null);
-    const hasStudioStep = Boolean(getStudioTrackUrl(astreId, stepIdx + 1));
-    const hasStudio = hasStudioPlanet(astreId);
+    const sc = SOUNDSCAPES[astreId] || SOUNDSCAPES.mars;
+    const sentences = splitSentences(st.text);
 
-    // Mount backdrop canvas once so switching steps never flickers the starfield
+    // Preserve horizontal scroll position of the planet strip across re-renders!
+    const prevPlanetScroll = modalRoot.querySelector('.med-v11-planets')?.scrollLeft || 0;
+
     if (!modalRoot.querySelector('#med-cosmos-bg')) {
       modalRoot.innerHTML = `<canvas id="med-cosmos-bg" class="med-cosmos-bg"></canvas><div id="med-ui-layer" class="med-ui-layer"></div>`;
-      startBackdropCanvas();
+      stage = createMeditationStage(modalRoot.querySelector('#med-cosmos-bg'), { onFrame: handleStageFrame });
     }
 
-    const sc = SOUNDSCAPES[astreId] || SOUNDSCAPES.mars;
     const uiLayer = modalRoot.querySelector('#med-ui-layer');
     uiLayer.innerHTML = `
-      <div class="med-shell ${contemplation ? 'is-contemplation' : ''} ${st.visualEffect === 'marsBlueHalo' ? 'fx-mars-blue' : ''} ${st.visualEffect === 'plutoBacklit' ? 'fx-pluto-blue' : ''}">
-        <div class="med-top">
-          <div class="med-top-row">
-            <div>
-              <h3>✨ Méditer avec les astres</h3>
-              <small>${esc(sc.label)} · ${hasStudioStep ? '♪ Voix studio Tova (hors-ligne)' : hasStudio ? '♪ Voix studio partielle' : 'Pause-dîner'}</small>
-            </div>
-            <div class="med-top-actions">
-              <button class="pill-btn ${contemplation ? 'is-active' : ''}" id="med-contemp">👁 ${contemplation ? 'Afficher texte' : 'Contempler'}</button>
-              <button class="icon-btn" id="med-close" aria-label="Fermer">✕</button>
-            </div>
-          </div>
-
-          <div class="med-astre-strip" role="tablist">
-            ${MEDITATIONS.map(
-              (m) => `
-              <button role="tab" aria-selected="${m.id === astreId ? 'true' : 'false'}" class="med-chip ${m.id === astreId ? 'is-active' : ''}" data-med-astre="${m.id}">
-                <img src="${getPlanetImageUrl(m.id)}" alt="" class="med-chip-img" />
-                <span>${esc(m.name)}${m.featured ? ' ★' : ''}${hasStudioPlanet(m.id) ? ' ♪' : ''}</span>
+      <div class="med-v11-shell" data-vue="${vueMode}" data-astre="${astreId}">
+        <!-- IMMERSION / CONTEMPLER FLOATING BAR (mutually exclusive with commandes top bar -> ZERO overlap!) -->
+        ${vueMode !== 'commandes'
+          ? `<div class="med-immersion-top">
+              <button class="med-glass-pill med-restore-pill" id="med-restore-btn">
+                ${SVG_ICONS.menu}<span>Commandes</span>
               </button>
-            `
-            ).join('')}
-          </div>
-        </div>
+              <div class="med-immersion-quick">
+                ${vueMode === 'phrase'
+                  ? `<button class="med-glass-pill" id="med-to-image" aria-label="Mode Contempler" title="L’astre seul, sans un mot">${SVG_ICONS.eye}<span class="med-lbl-desk">Contempler</span></button>`
+                  : `<button class="med-glass-pill" id="med-to-phrase" aria-label="Afficher les phrases" title="Afficher les phrases">${SVG_ICONS.sparkle}<span class="med-lbl-desk">Phrases</span></button>`}
+                <button class="med-glass-icon" id="med-imm-play" aria-label="${playing ? 'Pause' : 'Reprendre'}">${playing ? SVG_ICONS.pause : SVG_ICONS.play}</button>
+                <button class="med-glass-icon" id="med-close-imm" aria-label="Fermer">${SVG_ICONS.close}</button>
+              </div>
+            </div>`
+          : ''}
 
-        <div class="med-scroll-body">
-          <div class="med-planet-stage">
-            <div class="med-breath-ring" id="med-breath-ring">
-              <img src="${imgUrl}" alt="${esc(med.name)}" class="med-planet-img" />
+        <!-- TIER 1: COMMANDES -->
+        ${vueMode === 'commandes'
+          ? `
+          <header class="med-v11-top">
+            <div class="med-v11-top-row">
+              <div class="med-v11-brand">
+                <span class="med-v11-kicker">OBSERVATOIRE · SANCTUAIRE</span>
+                <h3>${esc(med.subtitle)}</h3>
+              </div>
+              <div class="med-v11-mode-actions">
+                <button class="med-glass-pill" id="med-btn-phrase" aria-label="Mode Immersion" title="Mode cinéma avec phrase synchronisée (touche F)">${SVG_ICONS.sparkle}<span class="med-lbl-desk">Immersion</span></button>
+                <button class="med-glass-pill" id="med-btn-image" aria-label="Mode Contempler" title="L’astre seul, sans un mot (touche C)">${SVG_ICONS.eye}<span class="med-lbl-desk">Contempler</span></button>
+                <button class="med-glass-icon" id="med-close" aria-label="Fermer la méditation">${SVG_ICONS.close}</button>
+              </div>
             </div>
-            <div class="med-stage-meta">
-              <div class="med-astre-heading">${esc(med.subtitle)}</div>
-              <div class="med-breath-pill" id="med-breath-lbl">Inspirez · 5 s</div>
+
+            <div class="med-v11-planets" role="tablist" aria-label="Choisir un astre">
+              ${MEDITATIONS.map(
+                (m) => `
+                <button role="tab" aria-selected="${m.id === astreId ? 'true' : 'false'}" class="med-v11-chip ${m.id === astreId ? 'is-active' : ''}" data-med-astre="${m.id}">
+                  <img src="${getPlanetImageUrl(m.id)}" alt="" class="med-chip-img" />
+                  <span>${esc(m.name)}</span>
+                </button>
+              `
+              ).join('')}
             </div>
+          </header>
+
+          <!-- OPEN SKY SPACER: planet is mathematically centered inside this exact rect! -->
+          <div class="med-v11-sky" id="med-sky-tap" title="Cliquer pour passer en mode Immersion">
+            <div class="med-sky-breath-chip" id="med-cmd-breath"><span id="med-cmd-breath-phase">INSPIREZ</span> <span class="med-breath-sec" id="med-cmd-breath-sec">· 5 s</span></div>
           </div>
 
-          ${!contemplation
-            ? `<div class="med-glass-card">
-                <div class="med-step-nav">
-                  <button class="btn-xs" id="med-prev" ${stepIdx === 0 ? 'disabled' : ''}>← Précédente</button>
-                  <span class="med-step-count">Étape ${stepIdx + 1} / ${med.steps.length} · <strong>${esc(st.title)}</strong></span>
-                  <button class="btn-xs" id="med-next" ${stepIdx === med.steps.length - 1 ? 'disabled' : ''}>Suivante →</button>
+          <!-- EDITORIAL CONTENT LAYER -->
+          <section class="med-v11-reading">
+            <div class="med-v11-step-head">
+              <button class="med-step-arrow" id="med-prev" ${stepIdx === 0 ? 'disabled' : ''} aria-label="Étape précédente">${SVG_ICONS.prev}</button>
+              <div class="med-step-meta">
+                <span class="med-step-roman">ÉTAPE ${ROMAN[stepIdx] || stepIdx + 1} / ${med.steps.length}</span>
+                <strong>${esc(st.title)}</strong>
+              </div>
+              <button class="med-step-arrow" id="med-next" ${stepIdx === med.steps.length - 1 ? 'disabled' : ''} aria-label="Étape suivante">${SVG_ICONS.next}</button>
+            </div>
+
+            <div class="med-v11-scrubber" id="med-audio-scrubber" title="Cliquer pour avancer dans cette étape">
+              <div class="med-audio-prog-track"><div class="med-audio-prog-fill" id="med-audio-prog-fill"></div></div>
+              <span class="med-audio-time" id="med-audio-time">${voiceOn ? 'Prêt · Tova' : 'Voix studio Tova prête'}</span>
+            </div>
+
+            <div class="med-narrative" id="med-narrative">
+              <p class="med-serif-flow">
+                ${sentences.map((s, idx) => `<span class="med-sent" data-sidx="${idx}">${esc(s)} </span>`).join('')}
+              </p>
+            </div>
+
+            <div class="med-v11-fact">
+              <button class="fact-toggle" id="med-fact-toggle" aria-expanded="${factOpen ? 'true' : 'false'}">
+                <span class="fact-tag">✦ Repère scientifique · ${esc(sc.label)}</span>
+                <span>${factOpen ? '▾' : '▸'}</span>
+              </button>
+              ${factOpen ? `<p class="med-fact-body">${esc(st.fact)}</p>` : ''}
+            </div>
+          </section>
+
+          <!-- FLOATING LIQUID GLASS RÉGLAGES & MIXER POPOVER -->
+          ${mixerOpen
+            ? `<div class="med-v11-mixer-pop" id="med-mixer-pop" role="dialog" aria-label="Réglages sonores et souffle">
+                <div class="med-mixer-head">
+                  <strong>Souffle &amp; Équilibre sonore</strong>
+                  <button class="med-glass-icon-xs" id="med-mixer-close" aria-label="Fermer">${SVG_ICONS.close}</button>
                 </div>
-
-                ${hasStudioStep || customAudio
-                  ? `<div class="med-audio-scrubber" id="med-audio-scrubber" title="Cliquer pour avancer dans cette étape">
-                      <div class="med-audio-prog-track"><div class="med-audio-prog-fill" id="med-audio-prog-fill"></div></div>
-                      <span class="med-audio-time" id="med-audio-time">${voiceOn ? 'Prêt · Tova Studio' : 'Activez 🎙️ Voix'}</span>
-                    </div>`
-                  : ''}
-
-                <div class="med-narrative">
-                  ${st.text
-                    .split('\n')
-                    .map((line, idx) => `<p class="poetic-line" style="animation-delay:${(idx * 0.16).toFixed(2)}s">${esc(line)}</p>`)
+                <div class="med-rhythm-pills" role="group" aria-label="Rythme respiratoire">
+                  ${Object.entries(RHYTHMS)
+                    .map(([k, r]) => {
+                      const titleWord = r.label.split(' ')[0];
+                      return `<button class="med-rhythm-pill ${k === rhythmKey ? 'is-active' : ''}" data-rhythm="${k}"><strong>${esc(titleWord)}</strong><small>${esc(r.short)}</small></button>`;
+                    })
                     .join('')}
                 </div>
-
-                <div class="med-fact">
-                  <button class="fact-toggle" id="med-fact-toggle">
-                    <span class="fact-tag">✦ Repère scientifique</span>
-                    <span>${factOpen ? '▾' : '▸'}</span>
-                  </button>
-                  ${factOpen ? `<p>${esc(st.fact)}</p>` : ''}
-                </div>
-
-                <div class="med-audio-slot">
-                  <label class="btn-xs" for="med-audio-file">🎧 Piste vocale (.m4a / .mp3)</label>
+                <label class="mixer-lbl">Voix Tova (${Math.round(voiceVol * 100)} %)
+                  <input type="range" id="med-vol-voice" min="0" max="1" step="0.05" value="${voiceVol}" />
+                </label>
+                <label class="mixer-lbl">Ambiance ${esc(med.name)} (${Math.round(soundVol * 100)} %)
+                  <input type="range" id="med-vol-sound" min="0" max="1" step="0.05" value="${soundVol}" />
+                </label>
+                <div class="med-audio-upload-row">
+                  <label class="med-upload-btn" for="med-audio-file">${SVG_ICONS.upload}<span>Piste perso (.m4a / .mp3)</span></label>
                   <input type="file" id="med-audio-file" accept="audio/*" class="hidden" />
-                  <small>${customAudioName ? `Active : ${esc(customAudioName)}` : hasStudioStep ? 'Voix studio Tova (espaces silencieux calibrés) prête hors-ligne.' : 'Optionnel : chargez votre enregistrement studio.'}</small>
+                  <small>${customAudioName ? `Active : ${esc(customAudioName)}` : '35 pistes Tova incluses hors-ligne'}</small>
                 </div>
               </div>`
-            : `<div class="med-contemp-nav">
-                <button class="btn-xs" id="med-prev" ${stepIdx === 0 ? 'disabled' : ''}>←</button>
-                <div class="med-contemp-caption">${stepIdx + 1}/${med.steps.length} · ${esc(st.title)}</div>
-                <button class="btn-xs" id="med-next" ${stepIdx === med.steps.length - 1 ? 'disabled' : ''}>→</button>
-              </div>`}
-        </div>
+            : ''}
 
-        <div class="med-sticky-footer">
-          <div class="med-progress-track">
-            <div class="med-progress-fill" id="med-progress-fill" style="width:${Math.min(100, (elapsedSec / totalSec) * 100).toFixed(1)}%"></div>
-          </div>
-          <div class="med-controls-row">
-            <button class="btn-primary med-btn-main" id="med-play">${playing ? '⏸ Pause' : '▶ Reprendre'}</button>
-            <button class="pill-btn ${voiceOn ? 'is-active' : ''}" id="med-voice">🎙️ ${voiceOn ? 'Voix ON' : 'Voix'}</button>
-            <button class="pill-btn ${soundOn ? 'is-active' : ''}" id="med-sound">🔊 ${soundOn ? 'Son ON' : 'Son'}</button>
-            <select class="ctrl-select-xs" id="med-rhythm" title="Rythme respiratoire">
-              ${Object.entries(RHYTHMS)
-                .map(([k, r]) => `<option value="${k}" ${k === rhythmKey ? 'selected' : ''}>${r.label}</option>`)
-                .join('')}
-            </select>
-            <div class="med-dur-group">
-              ${[1, 3, 5]
-                .map((d) => `<button class="dur-btn ${durationMin === d ? 'is-active' : ''}" data-med-dur="${d}">${d}m</button>`)
-                .join('')}
+          <!-- FLOATING LIQUID GLASS BOTTOM DOCK (4 spacious 44pt buttons -> ZERO mobile crowding!) -->
+          <footer class="med-v11-dock">
+            <button class="med-dock-primary" id="med-play" aria-label="${playing ? 'Mettre en pause' : 'Reprendre'}">
+              ${playing ? SVG_ICONS.pause : SVG_ICONS.play}<span>${playing ? 'Pause' : 'Reprendre'}</span>
+            </button>
+            <button class="med-dock-btn ${voiceOn ? 'is-on' : ''}" id="med-voice" aria-pressed="${voiceOn ? 'true' : 'false'}" aria-label="${voiceOn ? 'Couper la voix Tova' : 'Activer la voix Tova'}">
+              ${voiceOn ? SVG_ICONS.micOn : SVG_ICONS.micOff}<span>Voix</span>
+            </button>
+            <button class="med-dock-btn ${soundOn ? 'is-on' : ''}" id="med-sound" aria-pressed="${soundOn ? 'true' : 'false'}" aria-label="${soundOn ? 'Couper l’ambiance sonore' : 'Activer l’ambiance sonore'}">
+              ${soundOn ? SVG_ICONS.soundOn : SVG_ICONS.soundOff}<span>Son</span>
+            </button>
+            <button class="med-dock-btn ${mixerOpen ? 'is-on' : ''}" id="med-mixer-toggle" aria-expanded="${mixerOpen ? 'true' : 'false'}" aria-label="Réglages du souffle et des volumes">
+              ${SVG_ICONS.sliders}<span>${esc(RHYTHMS[rhythmKey].short)}</span>
+            </button>
+          </footer>
+          `
+          : ''}
+
+        <!-- TIER 2: PHRASE / IMMERSION CINÉMA -->
+        ${vueMode === 'phrase'
+          ? `
+          <div class="med-cinema-stage" id="med-cinema-stage">
+            <div class="med-cinema-lower">
+              <div class="med-cinema-etape">ÉTAPE ${ROMAN[stepIdx] || stepIdx + 1} · ${esc(st.title.toUpperCase())}</div>
+              <p class="med-cinema-phrase" id="med-cinema-phrase">${esc(sentences[Math.min(activeSentIdx, sentences.length - 1)] || sentences[0] || '')}</p>
+              <div class="med-horizon-wrap" aria-hidden="true">
+                <div class="med-horizon-track">
+                  <div class="med-horizon-line" id="med-horizon-line"></div>
+                </div>
+                <div class="med-breath-word" id="med-breath-word"><span id="med-breath-phase">INSPIREZ</span> <span class="med-breath-sec" id="med-breath-sec">· 5 s</span></div>
+              </div>
+              <div class="med-cinema-step-dots">
+                <button class="med-dot-nav" id="med-imm-prev" ${stepIdx === 0 ? 'disabled' : ''} aria-label="Étape précédente">${SVG_ICONS.prev}</button>
+                ${med.steps.map((_, i) => `<button class="med-step-dot ${i === stepIdx ? 'is-active' : ''}" data-jump-step="${i}" aria-label="Étape ${i + 1}"><span class="med-dot-core"></span></button>`).join('')}
+                <button class="med-dot-nav" id="med-imm-next" ${stepIdx === med.steps.length - 1 ? 'disabled' : ''} aria-label="Étape suivante">${SVG_ICONS.next}</button>
+              </div>
             </div>
-            <span class="med-timer" id="med-timer-lbl">${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, '0')}</span>
           </div>
-          <div class="med-mixer-row">
-            <label class="mixer-lbl">🎙️ Voix <input type="range" id="med-vol-voice" min="0" max="1" step="0.05" value="${voiceVol}" /></label>
-            <label class="mixer-lbl">🔊 Ambiance (${esc(med.name)}) <input type="range" id="med-vol-sound" min="0" max="1" step="0.05" value="${soundVol}" /></label>
-          </div>
-        </div>
+          `
+          : ''}
+
+        <!-- TIER 3: IMAGE / CONTEMPLER ("L'astre seul, sans un mot") -->
+        ${vueMode === 'image' ? '<div class="med-pure-cosmos-tap" id="med-pure-tap"></div>' : ''}
       </div>
     `;
 
-    uiLayer.querySelector('#med-close')?.addEventListener('click', () => {
-      teardownAudio();
+    // Restore horizontal planet strip scroll without jump
+    const planetStrip = uiLayer.querySelector('.med-v11-planets');
+    if (planetStrip && prevPlanetScroll > 0) planetStrip.scrollLeft = prevPlanetScroll;
+
+    // Cache live DOM refs for zero-querySelector 120Hz loop
+    cachedEls = {
+      horizonLine: uiLayer.querySelector('#med-horizon-line'),
+      breathPhase: uiLayer.querySelector('#med-breath-phase'),
+      breathSec: uiLayer.querySelector('#med-breath-sec'),
+      cmdBreathPhase: uiLayer.querySelector('#med-cmd-breath-phase'),
+      cmdBreathSec: uiLayer.querySelector('#med-cmd-breath-sec'),
+      shell: uiLayer.querySelector('.med-v11-shell'),
+      cinemaPhrase: uiLayer.querySelector('#med-cinema-phrase'),
+      audioFill: uiLayer.querySelector('#med-audio-prog-fill'),
+      audioTime: uiLayer.querySelector('#med-audio-time'),
+      sentEls: Array.from(uiLayer.querySelectorAll('.med-narrative .med-sent'))
+    };
+
+    // Measure actual `.med-v11-sky` after paint and sync exact planet centering!
+    measureAndSyncSky();
+    requestAnimationFrame(measureAndSyncSky);
+
+    // --- Event bindings ---
+    const doClose = () => {
+      teardown();
       onClose();
+    };
+    uiLayer.querySelector('#med-close')?.addEventListener('click', doClose);
+    uiLayer.querySelector('#med-close-imm')?.addEventListener('click', doClose);
+
+    uiLayer.querySelector('#med-btn-phrase')?.addEventListener('click', () => setVueMode('phrase'));
+    uiLayer.querySelector('#med-btn-image')?.addEventListener('click', () => setVueMode('image'));
+    uiLayer.querySelector('#med-restore-btn')?.addEventListener('click', () => setVueMode('commandes'));
+    uiLayer.querySelector('#med-to-image')?.addEventListener('click', () => setVueMode('image'));
+    uiLayer.querySelector('#med-to-phrase')?.addEventListener('click', () => setVueMode('phrase'));
+
+    uiLayer.querySelector('#med-sky-tap')?.addEventListener('click', () => setVueMode('phrase'));
+    uiLayer.querySelector('#med-pure-tap')?.addEventListener('click', () => bumpWakeImmersion());
+
+    const togglePlay = () => {
+      if (playing) pausedBreathOffsetMs += performance.now() - breathStartMs;
+      else breathStartMs = performance.now();
+      playing = !playing;
+      syncAudioPad();
+      if (playing && voiceOn) speakCurrentStep();
+      else stopVoice(false);
+      render();
+      if (vueMode !== 'commandes') bumpWakeImmersion(false);
+    };
+    uiLayer.querySelector('#med-play')?.addEventListener('click', togglePlay);
+    uiLayer.querySelector('#med-imm-play')?.addEventListener('click', togglePlay);
+
+    uiLayer.querySelector('#med-voice')?.addEventListener('click', () => {
+      voiceOn = !voiceOn;
+      if (playing && voiceOn) speakCurrentStep();
+      else stopVoice(false);
+      render();
     });
 
-    uiLayer.querySelector('#med-contemp')?.addEventListener('click', () => {
-      contemplation = !contemplation;
+    uiLayer.querySelector('#med-sound')?.addEventListener('click', () => {
+      soundOn = !soundOn;
+      syncAudioPad();
+      if (soundOn) playStepChime();
       render();
+    });
+
+    uiLayer.querySelector('#med-mixer-toggle')?.addEventListener('click', () => {
+      mixerOpen = !mixerOpen;
+      render();
+    });
+    uiLayer.querySelector('#med-mixer-close')?.addEventListener('click', () => {
+      mixerOpen = false;
+      render();
+    });
+
+    uiLayer.querySelectorAll('[data-rhythm]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        rhythmKey = btn.getAttribute('data-rhythm');
+        breathStartMs = performance.now();
+        pausedBreathOffsetMs = 0;
+        render();
+      });
+    });
+
+    uiLayer.querySelector('#med-vol-voice')?.addEventListener('input', (e) => {
+      voiceVol = Number(e.target.value);
+      applyVoiceVolume();
+      const lbl = e.target.closest('label');
+      if (lbl && lbl.firstChild) lbl.firstChild.textContent = `Voix Tova (${Math.round(voiceVol * 100)} %) `;
+    });
+
+    uiLayer.querySelector('#med-vol-sound')?.addEventListener('input', (e) => {
+      soundVol = Number(e.target.value);
+      if (soundOn && playing) applyAmbVolume(Math.max(0.04, Math.min(1, soundVol)), 0.05, false);
+      const lbl = e.target.closest('label');
+      if (lbl && lbl.firstChild) lbl.firstChild.textContent = `Ambiance ${med.name} (${Math.round(soundVol * 100)} %) `;
     });
 
     uiLayer.querySelector('#med-fact-toggle')?.addEventListener('click', () => {
@@ -590,90 +827,58 @@ export function createMeditationController({ modalRoot, onClose }) {
       render();
     });
 
+    const goStep = (nextIdx) => {
+      const clamped = Math.max(0, Math.min(med.steps.length - 1, nextIdx));
+      if (clamped === stepIdx) return;
+      stepIdx = clamped;
+      activeSentIdx = 0;
+      pendingCinemaTxt = '';
+      stopVoice(true);
+      render();
+      playStepChime();
+      if (playing && voiceOn) speakCurrentStep();
+      if (vueMode !== 'commandes') bumpWakeImmersion(false);
+    };
+
+    uiLayer.querySelector('#med-prev')?.addEventListener('click', () => goStep(stepIdx - 1));
+    uiLayer.querySelector('#med-next')?.addEventListener('click', () => goStep(stepIdx + 1));
+    uiLayer.querySelector('#med-imm-prev')?.addEventListener('click', () => goStep(stepIdx - 1));
+    uiLayer.querySelector('#med-imm-next')?.addEventListener('click', () => goStep(stepIdx + 1));
+    uiLayer.querySelectorAll('[data-jump-step]').forEach((b) => {
+      b.addEventListener('click', () => goStep(Number(b.getAttribute('data-jump-step'))));
+    });
+
     uiLayer.querySelectorAll('[data-med-astre]').forEach((b) => {
       b.addEventListener('click', () => {
-        astreId = b.getAttribute('data-med-astre');
+        const nextId = b.getAttribute('data-med-astre');
+        if (nextId === astreId) return;
+        astreId = nextId;
         stepIdx = 0;
-        elapsedSec = 0;
-        // Preserve pause state cleanly (do NOT auto-restart if paused!)
-        stopVoice();
+        activeSentIdx = 0;
+        pendingCinemaTxt = '';
+        stopVoice(true);
         render();
         if (playing) {
-          syncAudioPad(true);
+          syncAudioPad();
           if (voiceOn) speakCurrentStep();
         }
       });
     });
 
-    uiLayer.querySelector('#med-prev')?.addEventListener('click', () => {
-      if (stepIdx > 0) {
-        stepIdx -= 1;
-        syncElapsedToStep(stepIdx);
+    uiLayer.querySelector('#med-audio-scrubber')?.addEventListener('click', (e) => {
+      if (!voiceOn) {
+        voiceOn = true;
+        playing = true;
+        speakCurrentStep();
         render();
-        playStepChime();
-        if (playing && voiceOn) speakCurrentStep();
+        return;
       }
-    });
-
-    uiLayer.querySelector('#med-next')?.addEventListener('click', () => {
-      if (stepIdx < med.steps.length - 1) {
-        stepIdx += 1;
-        syncElapsedToStep(stepIdx);
-        render();
-        playStepChime();
-        if (playing && voiceOn) speakCurrentStep();
-      }
-    });
-
-    uiLayer.querySelector('#med-play')?.addEventListener('click', () => {
-      if (!playing && elapsedSec >= durationMin * 60) {
-        elapsedSec = 0;
-        stepIdx = 0;
-      }
-      playing = !playing;
-      syncAudioPad(true);
-      if (playing && voiceOn) speakCurrentStep();
-      else stopVoice();
-      render();
-    });
-
-    uiLayer.querySelector('#med-voice')?.addEventListener('click', () => {
-      voiceOn = !voiceOn;
-      if (playing && voiceOn) speakCurrentStep();
-      else stopVoice();
-      render();
-    });
-
-    uiLayer.querySelector('#med-sound')?.addEventListener('click', () => {
-      soundOn = !soundOn;
-      syncAudioPad(true);
-      if (soundOn) playStepChime();
-      render();
-    });
-
-    uiLayer.querySelector('#med-vol-voice')?.addEventListener('input', (e) => {
-      voiceVol = Number(e.target.value);
-      if (customAudio) customAudio.volume = voiceVol;
-      if (studioAudio) studioAudio.volume = voiceVol;
-    });
-
-    uiLayer.querySelector('#med-vol-sound')?.addEventListener('input', (e) => {
-      soundVol = Number(e.target.value);
-      if (soundOn && playing) syncAudioPad(getBreathState().expanding);
-    });
-
-    uiLayer.querySelector('#med-rhythm')?.addEventListener('change', (e) => {
-      rhythmKey = e.target.value;
-      breathSec = 0;
-      updateVisualsOnly();
-    });
-
-    uiLayer.querySelectorAll('[data-med-dur]').forEach((b) => {
-      b.addEventListener('click', () => {
-        durationMin = Number(b.getAttribute('data-med-dur'));
-        syncElapsedToStep(stepIdx);
-        render();
-      });
+      const activeAudio = customAudio || studioAudio;
+      if (!activeAudio || !Number.isFinite(activeAudio.duration) || activeAudio.duration <= 0) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+      activeAudio.currentTime = ratio * activeAudio.duration;
+      updateTeleprompter();
     });
 
     uiLayer.querySelector('#med-audio-file')?.addEventListener('change', (e) => {
@@ -683,22 +888,15 @@ export function createMeditationController({ modalRoot, onClose }) {
       if (customAudioUrl) URL.revokeObjectURL(customAudioUrl);
       customAudioUrl = URL.createObjectURL(file);
       customAudio = new Audio(customAudioUrl);
+      routeThroughGain(customAudio, 'voice', voiceVol);
+      applyVoiceVolume();
+      customAudio.ontimeupdate = updateTeleprompter;
       customAudioName = file.name;
       voiceOn = true;
       if (playing) customAudio.play().catch(() => {});
       render();
     });
 
-    uiLayer.querySelector('#med-audio-scrubber')?.addEventListener('click', (e) => {
-      const activeAudio = customAudio || studioAudio;
-      if (!activeAudio || !Number.isFinite(activeAudio.duration) || activeAudio.duration <= 0) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
-      activeAudio.currentTime = ratio * activeAudio.duration;
-      updateTeleprompter();
-    });
-
-    updateVisualsOnly();
     updateTeleprompter();
   }
 
@@ -707,36 +905,88 @@ export function createMeditationController({ modalRoot, onClose }) {
       if (initialAstreId && MEDITATIONS.some((m) => m.id === initialAstreId)) {
         astreId = initialAstreId;
       }
+      prevBodyOverflow = document.body.style.overflow;
+      prevHtmlOverflow = document.documentElement.style.overflow;
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+
       stepIdx = 0;
-      elapsedSec = 0;
-      breathSec = 0;
+      activeSentIdx = 0;
+      pendingCinemaTxt = '';
+      vueMode = 'commandes';
       playing = true;
+      mixerOpen = false;
+      breathStartMs = performance.now();
+      pausedBreathOffsetMs = 0;
       render();
-      if (timerHandle) clearInterval(timerHandle);
-      timerHandle = setInterval(() => {
-        if (!playing) return;
-        elapsedSec += 1;
-        breathSec += 1;
-        const med = getCurrentMed();
-        const totalSec = durationMin * 60;
-        const studioActive = Boolean(voiceOn && studioAudio && !studioAudio.paused && !studioAudio.ended);
-        const expectedStep = Math.min(med.steps.length - 1, Math.floor((elapsedSec / totalSec) * med.steps.length));
-        if (!studioActive && expectedStep !== stepIdx && elapsedSec < totalSec) {
-          stepIdx = expectedStep;
-          render();
-          playStepChime();
-          if (voiceOn) speakCurrentStep();
-        } else {
-          updateVisualsOnly();
-          updateTeleprompter();
+
+      pointerHandler = (e) => bumpWakeImmersion(e.type === 'pointerdown');
+      modalRoot.addEventListener('pointermove', pointerHandler);
+      modalRoot.addEventListener('pointerdown', pointerHandler);
+
+      clickGuardHandler = (e) => {
+        if (performance.now() < wakeGuardUntil) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
         }
-        if (!studioActive && elapsedSec >= totalSec) {
-          playing = false;
-          syncAudioPad(false);
+      };
+      modalRoot.addEventListener('click', clickGuardHandler, true);
+
+      outsideMixerHandler = (e) => {
+        if (!mixerOpen) return;
+        const pop = modalRoot.querySelector('#med-mixer-pop');
+        const btn = modalRoot.querySelector('#med-mixer-toggle');
+        if (pop && !pop.contains(e.target) && (!btn || !btn.contains(e.target))) {
+          mixerOpen = false;
           render();
         }
-      }, 1000);
+      };
+      modalRoot.addEventListener('pointerdown', outsideMixerHandler);
+
+      // Calm text-only breath cadence under prefers-reduced-motion: reduce
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+        reducedBreathTimer = setInterval(() => {
+          if (playing) handleStageFrame(performance.now());
+        }, 1000);
+      }
+
+      resizeSkyHandler = () => measureAndSyncSky();
+      window.addEventListener('resize', resizeSkyHandler);
+
+      keyHandler = (e) => {
+        if (modalRoot.classList.contains('hidden')) return;
+        if (e.key === 'Escape') {
+          if (mixerOpen) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+            mixerOpen = false;
+            render();
+            return;
+          }
+          if (vueMode !== 'commandes') {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+            setVueMode('commandes');
+          }
+          return;
+        }
+        const tag = (document.activeElement?.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+        if (e.key === ' ' || e.code === 'Space') {
+          e.preventDefault();
+          modalRoot.querySelector('#med-play, #med-imm-play')?.click();
+        } else if (e.key === 'ArrowRight') {
+          modalRoot.querySelector('#med-next, #med-imm-next')?.click();
+        } else if (e.key === 'ArrowLeft') {
+          modalRoot.querySelector('#med-prev, #med-imm-prev')?.click();
+        } else if (e.key.toLowerCase() === 'f') {
+          setVueMode(vueMode === 'phrase' ? 'commandes' : 'phrase');
+        } else if (e.key.toLowerCase() === 'c') {
+          setVueMode(vueMode === 'image' ? 'commandes' : 'image');
+        }
+      };
+      document.addEventListener('keydown', keyHandler, true);
     },
-    destroy: teardownAudio
+    destroy: teardown
   };
 }

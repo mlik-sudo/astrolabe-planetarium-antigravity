@@ -4,14 +4,17 @@
 // - Persistent `voix-astrolabe-v1` audio cache with strict HTTP 206 / 416 range handling
 // ============================================================================
 
-const SHELL_CACHE = 'astrolabe-shell-v10-1';
+const SHELL_CACHE = 'astrolabe-shell-v11-3';
 const AUDIO_CACHE = 'voix-astrolabe-v1';
 
 const PLANET_ASSETS = [
   'ceres', 'encelade', 'europe', 'io', 'jupiter', 'jwst', 'lune', 'mars',
   'mars_blue_sunset', 'mercure', 'neptune', 'pluto_blue_haze', 'pluton',
   'saturne', 'soleil', 'terre', 'titan', 'uranus', 'venus', 'voyager1'
-].map((id) => `./assets/planets/${id}.png`);
+].map((id) => `./assets/planets/${id}.png`).concat([
+  './assets/planets/mars_valley_blue_sunset.jpg',
+  './assets/planets/pluto_backlit_haze.jpg'
+]);
 
 const SHELL_ASSETS = [
   './',
@@ -26,6 +29,7 @@ const SHELL_ASSETS = [
   './js/engine.js',
   './js/importer.js',
   './js/meditate.js',
+  './js/meditationStage.js',
   './js/printSheet.js',
   './js/qr.js',
   './js/scheduleData.js',
@@ -100,6 +104,24 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
+
+  // Cache Google Fonts stylesheets & woff2 files offline for Cormorant Garamond / Cinzel!
+  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+    event.respondWith(
+      caches.open(SHELL_CACHE).then(async (cache) => {
+        const hit = await cache.match(request);
+        const net = fetch(request)
+          .then((res) => {
+            if (res && res.ok) cache.put(request, res.clone());
+            return res;
+          })
+          .catch(() => hit);
+        return hit || net;
+      })
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
   if (url.pathname.includes('/voix/') || /\.(mp3|m4a|wav)$/i.test(url.pathname)) {

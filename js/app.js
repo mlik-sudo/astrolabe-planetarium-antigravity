@@ -22,19 +22,19 @@ import {
   generatePersonalBriefing,
   shiftLabel
 } from './engine.js';
-import { renderAstrolabe, renderReadingGuideHtml } from './astrolabe.js?v=10.1';
-import { renderChronograph } from './chronograph.js?v=10.1';
-import { renderAtelier } from './atelier.js?v=10.1';
-import { createImporterController } from './importer.js?v=10.1';
-import { createMeditationController } from './meditate.js?v=10.1';
-import { renderPrintSheetHtml, renderPublishQrHtml } from './printSheet.js?v=10.1';
+import { renderAstrolabe, renderReadingGuideHtml } from './astrolabe.js?v=11.3';
+import { renderChronograph } from './chronograph.js?v=11.3';
+import { renderAtelier } from './atelier.js?v=11.3';
+import { createImporterController } from './importer.js?v=11.3';
+import { createMeditationController } from './meditate.js?v=11.3';
+import { renderPrintSheetHtml, renderPublishQrHtml } from './printSheet.js?v=11.3';
 
 const STORAGE_KEY = 'astrolabe_planetarium_v9_round';
 
 // Register offline iOS-ready Service Worker (`sw.js`) and auto-refresh ONLY on real upgrades (never on first install!)
 if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
   const hadController = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.register('./sw.js?v=10.1').then((reg) => reg.update()).catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=11.3').then((reg) => reg.update()).catch(() => {});
   let swReloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || swReloading) return;
