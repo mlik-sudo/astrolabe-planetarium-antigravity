@@ -11,7 +11,7 @@
 // ============================================================================
 
 import { MEDITATIONS, getPlanetImageUrl } from './celestial.js';
-import { createMeditationStage } from './meditationStage.js?v=12.3';
+import { createMeditationStage } from './meditationStage.js?v=12.4';
 
 const RHYTHMS = {
   '5-5': { label: 'Cohérence 5-5', short: '5–5', phases: [{ name: 'Inspirez', sec: 5, kind: 'in' }, { name: 'Expirez', sec: 5, kind: 'out' }] },
