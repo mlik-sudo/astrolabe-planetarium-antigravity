@@ -6,9 +6,10 @@
 // - Clean 3-tab verification screen applying true ORBITA durations automatically
 // ============================================================================
 
-import { DEFAULT_ASTRE_POOL } from './celestial.js';
-import { DEFAULT_ORBITS, getPresetDay, getSimulatedImportData, resolveOrbitaDuration } from './scheduleData.js';
-import { formatTime, parseTimeStr } from './engine.js';
+import { DEFAULT_ASTRE_POOL } from './celestial.js?v=13.5';
+import { DEFAULT_ORBITS, getPresetDay, getSimulatedImportData, resolveOrbitaDuration } from './scheduleData.js?v=13.5';
+import { formatTime, parseTimeStr } from './engine.js?v=13.5';
+import { preprocessAndSplitSheet, parsePlanetariumOcr } from './sheetOcr.js?v=13.5';
 
 const VISION_KEY_STORAGE = 'astrolabe_gemini_vision_key';
 
@@ -29,10 +30,10 @@ Retourne UNIQUEMENT un objet JSON valide respectant ce schéma exact :
   ],
   "shows": {
     "voie_lactee": [
-      { "time": "09:30", "title": "De la Terre aux étoiles", "lang": "FR", "groupSize": 0 }
+      { "time": "09:30", "title": "De la Terre aux étoiles", "lang": "FR", "groupSize": 0, "assignedName": "FRANCESCA" }
     ],
     "chaos": [
-      { "time": "09:30", "title": "Hazelnuts", "lang": "EN", "groupSize": 0 }
+      { "time": "09:30", "title": "Hazelnuts", "lang": "EN", "groupSize": 0, "assignedName": "SAFIYE" }
     ]
   }
 }
@@ -202,6 +203,12 @@ function normalizeImportedPayload(raw) {
   const normShows = (arr, prefix, defCadence) =>
     (Array.isArray(arr) ? arr : []).map((s, i) => {
       const title = s.title || 'Spectacle';
+      let assignedInsideId = s.assignedInsideId || null;
+      if (!assignedInsideId && s.assignedName) {
+        const targetName = String(s.assignedName).trim().toUpperCase();
+        const found = staff.find((p) => p.name.toUpperCase() === targetName);
+        if (found) assignedInsideId = found.id;
+      }
       return {
         id: s.id || `${prefix}-${i}`,
         time: typeof s.time === 'number' ? s.time : parseTimeStr(s.time) ?? 570 + i * defCadence,
@@ -209,7 +216,8 @@ function normalizeImportedPayload(raw) {
         slotCadence: defCadence,
         title,
         lang: s.lang === 'EN' ? 'EN' : 'FR',
-        groupSize: Number(s.groupSize || 0)
+        groupSize: Number(s.groupSize || 0),
+        assignedInsideId
       };
     });
 
@@ -241,9 +249,16 @@ export function createImporterController({ modalBody, currentDay, onLoadImported
 
   async function runLocalOcrOnPhoto(file) {
     step = 'scanning';
-    scanStatus = 'Chargement du lecteur OCR local dans le navigateur (sans clé API)…';
+    scanStatus = 'Détection de la feuille et effacement des ombres (3 colonnes)…';
     render();
+    const setStatus = (txt) => {
+      scanStatus = txt;
+      const hintEl = modalBody.querySelector('.scan-stage .atelier-hint');
+      if (hintEl) hintEl.textContent = txt;
+    };
     try {
+      const crops = await preprocessAndSplitSheet(file);
+      setStatus('Chargement du moteur OCR français dans le navigateur…');
       if (!window.Tesseract) {
         await new Promise((resolve, reject) => {
           const s = document.createElement('script');
@@ -253,29 +268,51 @@ export function createImporterController({ modalBody, currentDay, onLoadImported
           document.head.appendChild(s);
         });
       }
-      const res = await window.Tesseract.recognize(file, 'fra', {
-        logger: (m) => {
-          if (m.status === 'recognizing text') {
-            scanStatus = `Lecture optique locale en cours… ${Math.round((m.progress || 0) * 100)} %`;
-            const hintEl = modalBody.querySelector('.scan-stage .atelier-hint');
-            if (hintEl) hintEl.textContent = scanStatus;
+
+      const worker = await window.Tesseract.createWorker('fra');
+      try {
+        await worker.setParameters({ tessedit_pageseg_mode: '6' });
+        setStatus('1/4 · Lecture de la date du jour…');
+        const rDate = await worker.recognize(crops.dateCanvas);
+        setStatus('2/4 · Lecture de la colonne Voie lactée…');
+        const rCol1 = await worker.recognize(crops.col1Canvas);
+        setStatus('3/4 · Lecture de la colonne Chaos…');
+        const rCol2 = await worker.recognize(crops.col2Canvas);
+        setStatus('4/4 · Lecture des Dîners, Postes et Volants…');
+        const rCol3 = await worker.recognize(crops.col3Canvas);
+
+        const parsed = parsePlanetariumOcr({
+          dateText: rDate?.data?.text || '',
+          col1Text: rCol1?.data?.text || '',
+          col2Text: rCol2?.data?.text || '',
+          col3Text: rCol3?.data?.text || ''
+        });
+
+        // If the 3-column sheet returned useful data, load it into Verify right beside the photo!
+        const base = getPresetDay('jour_17h');
+        const payload = {
+          dateLabel: parsed.dateLabel,
+          hasEvening: parsed.hasEvening,
+          staff: parsed.staff,
+          shows: {
+            voie_lactee: parsed.shows.voie_lactee.length ? parsed.shows.voie_lactee : base.shows.voie_lactee,
+            chaos: parsed.shows.chaos.length ? parsed.shows.chaos : base.shows.chaos
           }
-        }
-      });
-      const txt = res?.data?.text || '';
-      const blob = new Blob([txt], { type: 'text/plain' });
-      const parsed = await parseOfflineTextDocument(blob);
-      draft = normalizeImportedPayload(parsed);
-      step = 'verify';
-      verifyTab = parsed.extractedCount > 0 ? 'vl' : 'staff';
-      notice =
-        parsed.extractedCount > 0
-          ? `✓ OCR local : ${parsed.extractedCount} séance(s) repérée(s). Vérifiez et complétez les prénoms à côté de la photo.`
-          : 'OCR local terminé : complétez les prénoms et horaires directement à côté de votre photo épinglée.';
-      render();
+        };
+        draft = normalizeImportedPayload(payload);
+        step = 'verify';
+        verifyTab = 'staff';
+        notice =
+          parsed.stats.staffCount > 0 || parsed.stats.vlCount > 0 || parsed.stats.chaosCount > 0
+            ? `✓ Lecture automatique : ${parsed.stats.staffCount} préposé(s) · ${parsed.stats.vlCount} Voie lactée · ${parsed.stats.chaosCount} Chaos extraits ! Vérifiez un détail si besoin à côté de votre photo, puis cliquez « Charger sur l’Astrolabe ».`
+            : 'Feuille peu contrastée : complétez rapidement les prénoms à côté de votre photo, ou activez Vision IA (gratuit) pour une lecture parfaite.';
+        render();
+      } finally {
+        await worker.terminate().catch(() => {});
+      }
     } catch (err) {
       step = 'source';
-      notice = `OCR local indisponible (${err.message}). Utilisez la grille à côté de la photo ou la clé Vision IA.`;
+      notice = `Lecture OCR interrompue (${err.message}). Vous pouvez ouvrir la grille à côté de la photo ou activer Vision IA.`;
       render();
     }
   }
@@ -332,10 +369,10 @@ export function createImporterController({ modalBody, currentDay, onLoadImported
           ? `<div class="import-single">
               <div class="vision-status-bar">
                 <div>
-                  <strong>${savedKey ? '✓ Lecture photo IA directe active' : '📷 Photo épinglée + Saisie éclair (ou Vision IA directe)'}</strong>
-                  <small>${savedKey ? 'Votre photo est analysée directement dans l’app en ~4 secondes.' : 'Prenez une photo pour la garder affichée à côté de la grille, ou activez la lecture automatique (clé gratuite sur cet appareil).'}</small>
+                  <strong>${savedKey ? '✓ Vision IA Gemini directe active' : '✓ Lecture photo 3 colonnes automatique (sans clé API)'}</strong>
+                  <small>${savedKey ? 'Votre photo est analysée par Gemini 2.5 Flash en ~4 s.' : 'Dès la photo prise, l’app extrait automatiquement les noms, théâtres, postes et dîners. Option : clé Vision IA gratuite pour les photos sombres ou manuscrites.'}</small>
                 </div>
-                <button class="btn-xs" id="imp-toggle-key">⚙️ ${savedKey ? 'Clé Vision' : 'Activer Vision auto'}</button>
+                <button class="btn-xs" id="imp-toggle-key">⚙️ ${savedKey ? 'Clé Vision' : 'Vision IA (option)'}</button>
               </div>
 
               <div class="mini-form ${settingsOpen ? '' : 'hidden'}" id="imp-key-panel">
@@ -484,9 +521,8 @@ export function createImporterController({ modalBody, currentDay, onLoadImported
           }
         }
 
-        // Photo captured without Vision key: keep photo preview on screen so user can tap Local OCR or Split-screen grid!
-        notice = '✓ Photo capturée ! Choisissez « Analyser la photo (OCR local) » ou « Grille à côté de la photo » ci-dessus.';
-        render();
+        // Automatically launch our 3-column local OCR engine immediately after taking/choosing a photo!
+        await runLocalOcrOnPhoto(file);
       };
 
       modalBody.querySelector('#imp-camera')?.addEventListener('change', handleSelectedFile);

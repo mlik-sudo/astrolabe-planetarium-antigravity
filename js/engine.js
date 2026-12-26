@@ -158,6 +158,14 @@ export function computeShowAssignments(day) {
         outsideId = null;
       }
 
+      // Honor explicit per-show inside assignment extracted from the official Planétarium sheet!
+      if (show.assignedInsideId && availAtShow.some((p) => p.id === show.assignedInsideId)) {
+        insideId = show.assignedInsideId;
+        const otherPartner = duo.find((p) => p.id !== insideId && !overlapsLunch(p, show.time, showEnd));
+        if (otherPartner) outsideId = otherPartner.id;
+        else if (outsideId === insideId) outsideId = null;
+      }
+
       if (override.insideId !== undefined) insideId = override.insideId || null;
       if (override.outsideId !== undefined) outsideId = override.outsideId || null;
       const groupSize = override.groupSize !== undefined ? Number(override.groupSize) : Number(show.groupSize || 0);
