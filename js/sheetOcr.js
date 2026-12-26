@@ -11,7 +11,7 @@
 //      lunch extraction, per-show inside assignment, and volant coverage linking.
 // ============================================================================
 
-import { resolveOrbitaDuration } from './scheduleData.js?v=13.6';
+import { resolveOrbitaDuration } from './scheduleData.js?v=13.7';
 
 const SHOW_CATALOG = {
   voie_lactee: [
@@ -86,7 +86,7 @@ function titleCaseName(s) {
 //   photo (3x sharper 7pt names & lunches than downsizing the whole sheet!)
 // - Erases shadows (integral-image local illumination) + thin table border lines
 // ============================================================================
-function normalizeAndCleanStrip(canvas, eraseTableLines = false) {
+function normalizeAndCleanStrip(canvas, eraseTableLines = false, inkBoost = false) {
   const w = canvas.width;
   const h = canvas.height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -126,8 +126,14 @@ function normalizeAndCleanStrip(canvas, eraseTableLines = false) {
       const sum = integral[r1 + x1 + 1] - integral[r0 + x1 + 1] - integral[r1 + x0] + integral[r0 + x0];
       const bg = Math.max(40, sum / (dy * (x1 - x0 + 1)));
       const ratio = (gray[yOff + x] / bg) * 238;
-      const val = Math.round(((ratio - 102) * 255) / 132);
-      norm[yOff + x] = val < 0 ? 0 : val > 255 ? 255 : val;
+      if (inkBoost) {
+        // Ink-boost for Col 3 Dîners: turns faint thin grey 7pt lunch digits (ratio ~205) into crisp dark ink!
+        const t = Math.max(0, Math.min(1, (ratio - 136) / 88));
+        norm[yOff + x] = Math.round(Math.pow(t, 1.48) * 255);
+      } else {
+        const val = Math.round(((ratio - 102) * 255) / 132);
+        norm[yOff + x] = val < 0 ? 0 : val > 255 ? 255 : val;
+      }
     }
   }
 
@@ -364,7 +370,7 @@ export async function preprocessAndSplitSheet(file) {
   // Step 2: Crop DIRECTLY from FULL-RESOLUTION original iPhone photo using exact proxy->src mapping!
   const invX = srcW / w;
   const invY = srcH / h;
-  const makeFullResCrop = (px0, py0, px1, py1, targetW = 900, eraseLines = false) => {
+  const makeFullResCrop = (px0, py0, px1, py1, targetW = 900, eraseLines = false, inkBoost = false) => {
     const sx0 = Math.max(0, Math.round(px0 * invX));
     const sy0 = Math.max(0, Math.round(py0 * invY));
     const sx1 = Math.min(srcW, Math.round(px1 * invX));
@@ -372,7 +378,7 @@ export async function preprocessAndSplitSheet(file) {
     const sw = Math.max(10, sx1 - sx0);
     const sh = Math.max(10, sy1 - sy0);
     // Keep native optical resolution when already >= targetW (up to 1100px wide), upscale gently if smaller
-    const outW = Math.round(Math.min(1100, Math.max(targetW, sw)));
+    const outW = Math.round(Math.min(1150, Math.max(targetW, sw)));
     const outH = Math.max(10, Math.round((sh * outW) / sw));
     const c = document.createElement('canvas');
     c.width = outW;
@@ -381,7 +387,7 @@ export async function preprocessAndSplitSheet(file) {
     cctx.imageSmoothingEnabled = true;
     cctx.imageSmoothingQuality = 'high';
     cctx.drawImage(srcObj, sx0, sy0, sw, sh, 0, 0, outW, outH);
-    return normalizeAndCleanStrip(c, eraseLines);
+    return normalizeAndCleanStrip(c, eraseLines, inkBoost);
   };
 
   const tableW = Math.max(100, c3[1] - c1[0]);
@@ -390,10 +396,10 @@ export async function preprocessAndSplitSheet(file) {
   const outerPad = Math.round(tableW * 0.036);
 
   const crops = {
-    dateCanvas: makeFullResCrop(c1[0], Math.max(0, bannerTop - tableW * 0.12), c3[1], bannerTop + 2, 920, false),
-    col1Canvas: makeFullResCrop(c1[0] - outerPad, tableY0, c1[1] + 5, Math.min(botY, tableY0 + estTableH * 0.82), 860, true),
-    col2Canvas: makeFullResCrop(c2[0] - 5, tableY0, c2[1] + 5, Math.min(botY, tableY0 + estTableH), 860, true),
-    col3Canvas: makeFullResCrop(c3[0] - 5, tableY0, c3[1] + outerPad, botY, 960, true)
+    dateCanvas: makeFullResCrop(c1[0], Math.max(0, bannerTop - tableW * 0.12), c3[1], bannerTop + 2, 920, false, false),
+    col1Canvas: makeFullResCrop(c1[0] - outerPad, tableY0, c1[1] + 5, Math.min(botY, tableY0 + estTableH * 0.82), 860, true, false),
+    col2Canvas: makeFullResCrop(c2[0] - 5, tableY0, c2[1] + 5, Math.min(botY, tableY0 + estTableH), 860, true, false),
+    col3Canvas: makeFullResCrop(c3[0] - 5, tableY0, c3[1] + outerPad, botY, 1020, true, true)
   };
 
   bmp?.close?.();
@@ -610,23 +616,63 @@ function detectSectionHeader(line) {
   if (/theatr.*pm|t[ek]i.*pm/.test(k) || (/pm$/.test(k) && /theat|teat|thek/.test(k))) return 'theatres_pm';
   if (/volant/.test(k)) return 'volants';
   if (/informat|infosmat/.test(k)) return 'info';
-  if (/expo|contact7?7?/.test(k)) return 'expo';
+  if (/exp[o0c]|c[o0]ntact/.test(k)) return 'expo';
   if (/accueil/.test(k)) return 'accueil';
   if (/boutiqu/.test(k)) return 'boutique';
   if (/legende|groupe/.test(k)) return 'STOP';
   return null;
 }
 
-function parseDinersColumn(rawText) {
-  const lines = String(rawText || '')
-    .split(/[\r\n]+/)
-    .map((l) => l.trim())
-    .filter(Boolean);
+// Reconstruct geometric horizontal rows from Tesseract word bounding boxes so
+// left sub-column (Name) and middle sub-column (14:30-15:30) NEVER separate across lines!
+function buildGeometricRowsFromWords(words, colW, colH) {
+  if (!Array.isArray(words) || !words.length) return null;
+  const items = words
+    .filter((wd) => wd && wd.text && wd.text.trim() && wd.bbox)
+    .map((wd) => ({
+      text: wd.text.trim(),
+      x0: wd.bbox.x0,
+      x1: wd.bbox.x1,
+      yc: (wd.bbox.y0 + wd.bbox.y1) / 2,
+      h: Math.max(4, wd.bbox.y1 - wd.bbox.y0)
+    }))
+    .sort((a, b) => a.yc - b.yc || a.x0 - b.x0);
+
+  const yTol = Math.max(10, colH * 0.011);
+  const rows = [];
+  for (const it of items) {
+    const last = rows[rows.length - 1];
+    if (last && Math.abs(it.yc - last.yc) <= yTol) {
+      last.words.push(it);
+      last.yc = (last.yc * (last.words.length - 1) + it.yc) / last.words.length;
+    } else {
+      rows.push({ yc: it.yc, words: [it] });
+    }
+  }
+  return rows.map((r) => {
+    r.words.sort((a, b) => a.x0 - b.x0);
+    const fullLine = r.words.map((w) => w.text).join(' ');
+    const leftText = r.words.filter((w) => ((w.x0 + w.x1) / 2) < colW * 0.48).map((w) => w.text).join(' ');
+    const midText = r.words.filter((w) => ((w.x0 + w.x1) / 2) >= colW * 0.36 && ((w.x0 + w.x1) / 2) <= colW * 0.86).map((w) => w.text).join(' ');
+    return { fullLine, leftText, midText };
+  });
+}
+
+function parseDinersColumn(rawText, col3Words = null, colW = 1000, colH = 1400) {
+  const geoRows = buildGeometricRowsFromWords(col3Words, colW, colH);
+  const rowItems = geoRows
+    ? geoRows
+    : String(rawText || '')
+        .split(/[\r\n]+/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .map((fullLine) => ({ fullLine, leftText: fullLine, midText: fullLine }));
 
   let section = null;
   const entries = [];
 
-  for (const line of lines) {
+  for (const row of rowItems) {
+    const line = row.fullLine;
     const sec = detectSectionHeader(line);
     if (sec === 'STOP') break;
     if (sec) {
@@ -634,11 +680,10 @@ function parseDinersColumn(rawText) {
       continue;
     }
     if (!section) continue;
-    // Skip empty placeholder rows ("x | x | x")
     if (/^[xX*|\s\\\/._-]+$/.test(line)) continue;
 
-    const name = extractCandidateName(line);
-    const lunch = parseLunchRange(line);
+    const name = extractCandidateName(row.leftText || line);
+    const lunch = parseLunchRange(row.midText || line) || parseLunchRange(line);
     if (!name && !lunch) continue;
 
     const shiftHint = /\(\s*PM\s*\)/i.test(line)
@@ -665,7 +710,11 @@ function parseDinersColumn(rawText) {
   return entries;
 }
 
-// In-sheet majority-vote fuzzy name clustering (snaps OCR typos like "Forida" -> "Farida", "Sotiye" -> "Safiye")
+function consonantSkeleton(k) {
+  return k.replace(/[aeiou]/g, '');
+}
+
+// In-sheet majority-vote fuzzy name clustering (snaps OCR typos like "Forida" -> "Farida", "Sefve" -> "Safiye")
 function buildNameResolver(allRawNames) {
   const freq = new Map();
   allRawNames.forEach((raw) => {
@@ -674,17 +723,25 @@ function buildNameResolver(allRawNames) {
     freq.set(clean, (freq.get(clean) || 0) + 1);
   });
 
-  // Sort by frequency desc, then prefer names with clean French vowels/consonants
   const sorted = Array.from(freq.entries()).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length);
   const clusters = [];
 
   for (const [name, count] of sorted) {
     const k = normKey(name);
+    const sk = consonantSkeleton(k);
     let matchedCluster = null;
     for (const cl of clusters) {
       const ck = cl.key;
-      const maxDist = Math.min(k.length, ck.length) >= 6 ? 2 : 1;
-      if (levenshtein(k, ck) <= maxDist) {
+      const dist = levenshtein(k, ck);
+      const maxDist = Math.min(k.length, ck.length) >= 5 ? 2 : 1;
+      const skelMatch =
+        k[0] === ck[0] &&
+        sk.length >= 3 &&
+        cl.skel.length >= 3 &&
+        Math.abs(k.length - ck.length) <= 2 &&
+        levenshtein(sk, cl.skel) <= 1 &&
+        dist <= 3;
+      if (dist <= maxDist || skelMatch) {
         matchedCluster = cl;
         break;
       }
@@ -693,7 +750,7 @@ function buildNameResolver(allRawNames) {
       matchedCluster.members.push({ name, count });
       matchedCluster.total += count;
     } else {
-      clusters.push({ key: k, canonical: name, total: count, members: [{ name, count }] });
+      clusters.push({ key: k, skel: sk, canonical: name, total: count, members: [{ name, count }] });
     }
   }
 
@@ -725,10 +782,10 @@ function parseDateLabel(rawDateText) {
   return 'FEUILLE DU JOUR';
 }
 
-export function parsePlanetariumOcr({ dateText = '', col1Text = '', col2Text = '', col3Text = '' }) {
+export function parsePlanetariumOcr({ dateText = '', col1Text = '', col2Text = '', col3Text = '', col3Words = null, col3Width = 1000, col3Height = 1400 }) {
   const vlShows = parseShowColumn(col1Text, 'voie_lactee');
   const chShows = parseShowColumn(col2Text, 'chaos');
-  const dinerEntries = parseDinersColumn(col3Text);
+  const dinerEntries = parseDinersColumn(col3Text, col3Words, col3Width, col3Height);
 
   // Build fuzzy name resolver across ALL 3 columns so frequent occurrences fix typos!
   const allNames = [

@@ -6,10 +6,10 @@
 // - Clean 3-tab verification screen applying true ORBITA durations automatically
 // ============================================================================
 
-import { DEFAULT_ASTRE_POOL } from './celestial.js?v=13.6';
-import { DEFAULT_ORBITS, getPresetDay, getSimulatedImportData, resolveOrbitaDuration } from './scheduleData.js?v=13.6';
-import { formatTime, parseTimeStr } from './engine.js?v=13.6';
-import { preprocessAndSplitSheet, parsePlanetariumOcr } from './sheetOcr.js?v=13.6';
+import { DEFAULT_ASTRE_POOL } from './celestial.js?v=13.7';
+import { DEFAULT_ORBITS, getPresetDay, getSimulatedImportData, resolveOrbitaDuration } from './scheduleData.js?v=13.7';
+import { formatTime, parseTimeStr } from './engine.js?v=13.7';
+import { preprocessAndSplitSheet, parsePlanetariumOcr } from './sheetOcr.js?v=13.7';
 
 const VISION_KEY_STORAGE = 'astrolabe_gemini_vision_key';
 
@@ -285,7 +285,10 @@ export function createImporterController({ modalBody, currentDay, onLoadImported
           dateText: rDate?.data?.text || '',
           col1Text: rCol1?.data?.text || '',
           col2Text: rCol2?.data?.text || '',
-          col3Text: rCol3?.data?.text || ''
+          col3Text: rCol3?.data?.text || '',
+          col3Words: rCol3?.data?.words || null,
+          col3Width: crops.col3Canvas.width,
+          col3Height: crops.col3Canvas.height
         });
 
         // If the 3-column sheet returned useful data, load it into Verify right beside the photo!
