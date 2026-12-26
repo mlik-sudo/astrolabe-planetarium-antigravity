@@ -347,15 +347,46 @@ export function createImporterController({ modalBody, currentDay, onLoadImported
                 </div>
               </div>
 
-              <label class="dropzone" for="imp-file">
-                <input type="file" id="imp-file" accept="image/*,.pdf,.txt" class="hidden" />
-                ${photoPreviewUrl
-                  ? `<img src="${photoPreviewUrl}" alt="Aperçu feuille" class="photo-preview" /><span>Photo prête · Cliquer pour choisir une autre photo ou un PDF</span>`
-                  : '<span class="dz-main">📷 Choisir une photo (iPhone) ou un PDF officiel</span><small>Photothèque, Caméra ou fichier PDF · 100 % intégré dans l’app</small>'}
-              </label>
+              <div class="import-capture-grid">
+                <label class="import-cam-btn is-primary" for="imp-camera">
+                  <input type="file" id="imp-camera" accept="image/*" capture="environment" class="sr-file-input" />
+                  <span class="cam-ico" aria-hidden="true">📷</span>
+                  <span class="cam-txt">
+                    <strong>Prendre une photo</strong>
+                    <small>Ouvre l’appareil photo iPhone</small>
+                  </span>
+                </label>
+
+                <label class="import-cam-btn" for="imp-gallery">
+                  <input type="file" id="imp-gallery" accept="image/*" class="sr-file-input" />
+                  <span class="cam-ico" aria-hidden="true">🖼️</span>
+                  <span class="cam-txt">
+                    <strong>Photothèque</strong>
+                    <small>Photo déjà enregistrée</small>
+                  </span>
+                </label>
+
+                <label class="import-cam-btn" for="imp-pdf">
+                  <input type="file" id="imp-pdf" accept=".pdf,application/pdf,.txt,text/plain" class="sr-file-input" />
+                  <span class="cam-ico" aria-hidden="true">📄</span>
+                  <span class="cam-txt">
+                    <strong>Fichier PDF</strong>
+                    <small>Plan officiel (Fichiers)</small>
+                  </span>
+                </label>
+              </div>
+
+              ${photoPreviewUrl
+                ? `<div class="photo-captured-card">
+                    <img src="${photoPreviewUrl}" alt="Aperçu de la feuille du jour" class="photo-preview" />
+                    <div class="import-actions-row">
+                      <button class="btn-primary" id="imp-local-ocr">🔍 Analyser la photo (OCR local)</button>
+                      <button class="btn-secondary" id="imp-open-split">📋 Grille à côté de la photo →</button>
+                    </div>
+                  </div>`
+                : ''}
 
               <div class="import-actions-row">
-                ${photoPreviewUrl ? '<button class="btn-primary" id="imp-open-split">Grille à côté de la photo →</button><button class="btn-secondary" id="imp-local-ocr">🔍 Lecture OCR locale (sans clé)</button>' : ''}
                 <button class="btn-secondary" id="imp-demo">✨ Tester avec une journée complète</button>
               </div>
             </div>`
@@ -365,8 +396,7 @@ export function createImporterController({ modalBody, currentDay, onLoadImported
                 <p class="atelier-hint">Exportez la journée actuelle en fichier <code>.json</code> ou importez une sauvegarde précédemment enregistrée depuis Astrolabe.</p>
                 <div class="import-actions-row">
                   <button class="btn-primary" id="imp-export-json">💾 Exporter la journée actuelle (.json)</button>
-                  <label class="btn-secondary" for="imp-json-file">📂 Importer un fichier .json</label>
-                  <input type="file" id="imp-json-file" accept=".json,application/json" class="hidden" />
+                  <label class="btn-secondary" for="imp-json-file">📂 Importer un fichier .json<input type="file" id="imp-json-file" accept=".json,application/json" class="sr-file-input" /></label>
                   <button class="btn-secondary" id="imp-demo">✨ Charger un exemple</button>
                 </div>
               </div>
@@ -401,7 +431,7 @@ export function createImporterController({ modalBody, currentDay, onLoadImported
         render();
       });
 
-      modalBody.querySelector('#imp-file')?.addEventListener('change', async (e) => {
+      const handleSelectedFile = async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
         const isPdfOrTxt = /\.pdf$|\.txt$/i.test(file.name) || file.type === 'application/pdf' || file.type === 'text/plain';
@@ -426,7 +456,7 @@ export function createImporterController({ modalBody, currentDay, onLoadImported
             return;
           } catch (err) {
             step = 'source';
-            notice = `Lecture automatique interrompue (${err.message}). Vous pouvez ouvrir la grille assistée à côté de votre photo.`;
+            notice = `Lecture automatique interrompue (${err.message}). Vous pouvez lancer l’OCR local ou ouvrir la grille à côté de la photo.`;
             render();
             return;
           }
@@ -454,8 +484,14 @@ export function createImporterController({ modalBody, currentDay, onLoadImported
           }
         }
 
-        openSplitPhotoDraft();
-      });
+        // Photo captured without Vision key: keep photo preview on screen so user can tap Local OCR or Split-screen grid!
+        notice = '✓ Photo capturée ! Choisissez « Analyser la photo (OCR local) » ou « Grille à côté de la photo » ci-dessus.';
+        render();
+      };
+
+      modalBody.querySelector('#imp-camera')?.addEventListener('change', handleSelectedFile);
+      modalBody.querySelector('#imp-gallery')?.addEventListener('change', handleSelectedFile);
+      modalBody.querySelector('#imp-pdf')?.addEventListener('change', handleSelectedFile);
 
       modalBody.querySelector('#imp-open-split')?.addEventListener('click', openSplitPhotoDraft);
       modalBody.querySelector('#imp-local-ocr')?.addEventListener('click', () => {

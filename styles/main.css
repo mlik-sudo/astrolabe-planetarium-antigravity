@@ -1277,7 +1277,89 @@ button {
   gap: 6px;
   background: rgba(6, 9, 20, 0.5);
 }
-.photo-preview { max-height: 140px; border-radius: 8px; object-fit: contain; }
+/* Accessible file input (never display:none -> 100% reliable on iOS Safari & PWA!) */
+.sr-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+  opacity: 0;
+}
+.import-capture-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+@media (min-width: 560px) {
+  .import-capture-grid {
+    grid-template-columns: 1.25fr 1fr 1fr;
+  }
+}
+.import-cam-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(120, 180, 255, 0.3);
+  background: rgba(12, 18, 38, 0.72);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.import-cam-btn:hover {
+  border-color: rgba(120, 180, 255, 0.62);
+  background: rgba(18, 28, 56, 0.85);
+}
+.import-cam-btn:active {
+  transform: scale(0.98);
+}
+.import-cam-btn.is-primary {
+  border-color: rgba(231, 196, 114, 0.65);
+  background: linear-gradient(135deg, rgba(231, 196, 114, 0.18), rgba(102, 178, 255, 0.16));
+  box-shadow: 0 4px 18px rgba(231, 196, 114, 0.12);
+}
+.import-cam-btn .cam-ico {
+  font-size: 22px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.import-cam-btn .cam-txt {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  gap: 2px;
+}
+.import-cam-btn .cam-txt strong {
+  font-size: 13.5px;
+  color: #f6f9ff;
+}
+.import-cam-btn.is-primary .cam-txt strong {
+  color: var(--gold);
+}
+.import-cam-btn .cam-txt small {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.photo-captured-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(231, 196, 114, 0.35);
+  background: rgba(8, 12, 26, 0.75);
+}
+.photo-preview { max-height: 180px; max-width: 100%; border-radius: 8px; object-fit: contain; }
 .import-actions-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .import-actions-row.end { justify-content: flex-end; margin-top: 10px; }
 .import-notice { margin-top: 10px; padding: 9px 11px; border-radius: 9px; background: rgba(120, 180, 255, 0.14); border: 1px solid rgba(120, 180, 255, 0.35); font-size: 12px; }
@@ -1350,6 +1432,14 @@ button {
   .header-row-1 { gap: 6px; }
   .header-row-2 { flex-wrap: nowrap; gap: 6px; }
   .icon-btn { width: 44px; height: 44px; flex-shrink: 0; }
+  .cam-header-btn {
+    width: 40px;
+    height: 36px;
+    margin-left: auto;
+    border-color: rgba(231, 196, 114, 0.55);
+    background: rgba(231, 196, 114, 0.14);
+    font-size: 17px;
+  }
   .zoom-btn { width: 42px; height: 42px; }
   .astrolabe-card-footer { flex-wrap: wrap; justify-content: center; gap: 8px; }
   .astrolabe-mini-legend { justify-content: center; }

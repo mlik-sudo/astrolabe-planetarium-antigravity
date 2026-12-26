@@ -10,8 +10,8 @@
 // - Web Audio `GainNode` mixer routing for true iOS Safari volume & smooth fades
 // ============================================================================
 
-import { MEDITATIONS, getPlanetImageUrl } from './celestial.js?v=13.3';
-import { createMeditationStage } from './meditationStage.js?v=13.3';
+import { MEDITATIONS, getPlanetImageUrl } from './celestial.js?v=13.4';
+import { createMeditationStage } from './meditationStage.js?v=13.4';
 
 const RHYTHMS = {
   '5-5': {

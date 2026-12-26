@@ -5,7 +5,7 @@
 // - Synced quick-select bar + touch disambiguation + "? Clés de lecture" modal
 // ============================================================================
 
-import { CELESTIAL_BODIES, CELESTIAL_MAP, DEFAULT_ASTRE_POOL, getPlanetImageUrl } from './celestial.js?v=13.3';
+import { CELESTIAL_BODIES, CELESTIAL_MAP, DEFAULT_ASTRE_POOL, getPlanetImageUrl } from './celestial.js?v=13.4';
 import { DEFAULT_ORBITS, getPresetDay } from './scheduleData.js';
 import {
   formatTime,
@@ -22,19 +22,19 @@ import {
   generatePersonalBriefing,
   shiftLabel
 } from './engine.js';
-import { renderAstrolabe, renderReadingGuideHtml } from './astrolabe.js?v=13.3';
-import { renderChronograph } from './chronograph.js?v=13.3';
-import { renderAtelier } from './atelier.js?v=13.3';
-import { createImporterController } from './importer.js?v=13.3';
-import { createMeditationController } from './meditate.js?v=13.3';
-import { renderPrintSheetHtml, renderPublishQrHtml, QR_ORBIT_IDS, QR_SHIFTS, QR_ASTRE_IDS } from './printSheet.js?v=13.3';
+import { renderAstrolabe, renderReadingGuideHtml } from './astrolabe.js?v=13.4';
+import { renderChronograph } from './chronograph.js?v=13.4';
+import { renderAtelier } from './atelier.js?v=13.4';
+import { createImporterController } from './importer.js?v=13.4';
+import { createMeditationController } from './meditate.js?v=13.4';
+import { renderPrintSheetHtml, renderPublishQrHtml, QR_ORBIT_IDS, QR_SHIFTS, QR_ASTRE_IDS } from './printSheet.js?v=13.4';
 
 const STORAGE_KEY = 'astrolabe_planetarium_v9_round';
 
 // Register offline iOS-ready Service Worker (`sw.js`) and auto-refresh ONLY on real upgrades (never on first install!)
 if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
   const hadController = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.register('./sw.js?v=13.3').then((reg) => reg.update()).catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=13.4').then((reg) => reg.update()).catch(() => {});
   let swReloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || swReloading) return;
@@ -367,6 +367,7 @@ function renderAll() {
   document.getElementById('btn-my-real-day').classList.toggle('hidden', state.publicMode || state.day.id === 'ma_journee');
   document.getElementById('btn-atelier').classList.toggle('hidden', state.publicMode);
   document.getElementById('btn-import').classList.toggle('hidden', state.publicMode);
+  document.getElementById('btn-camera-mob')?.classList.toggle('hidden', state.publicMode);
   document.getElementById('btn-guide').classList.toggle('hidden', state.publicMode);
   document.getElementById('btn-guide-inline').classList.toggle('hidden', state.publicMode);
   document.getElementById('btn-more-menu').classList.toggle('hidden', state.publicMode);
@@ -1119,6 +1120,7 @@ document.getElementById('btn-public-mob').addEventListener('click', togglePublic
 document.getElementById('btn-exit-public-mob')?.addEventListener('click', togglePublic);
 
 document.getElementById('btn-import').addEventListener('click', openImportModal);
+document.getElementById('btn-camera-mob')?.addEventListener('click', openImportModal);
 document.getElementById('btn-import-mob').addEventListener('click', () => {
   elMoreMenu.classList.add('hidden');
   openImportModal();
