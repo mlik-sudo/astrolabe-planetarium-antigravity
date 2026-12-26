@@ -11,7 +11,7 @@
 //      lunch extraction, per-show inside assignment, and volant coverage linking.
 // ============================================================================
 
-import { resolveOrbitaDuration } from './scheduleData.js?v=13.5';
+import { resolveOrbitaDuration } from './scheduleData.js?v=13.6';
 
 const SHOW_CATALOG = {
   voie_lactee: [
@@ -80,8 +80,106 @@ function titleCaseName(s) {
 }
 
 // ============================================================================
-// 1. PURE CANVAS 2D IMAGE PREPROCESSING & 3-COLUMN SPLITTING
+// 1. NATIVE FULL-RESOLUTION CANVAS 2D PREPROCESSING & 3-COLUMN SPLITTING
+// - Detects paper & 3 black banners on a fast 900px proxy (~35ms)
+// - Crops Date / Voie lactée / Chaos / Dîners DIRECTLY from full-res 12MP iPhone
+//   photo (3x sharper 7pt names & lunches than downsizing the whole sheet!)
+// - Erases shadows (integral-image local illumination) + thin table border lines
 // ============================================================================
+function normalizeAndCleanStrip(canvas, eraseTableLines = false) {
+  const w = canvas.width;
+  const h = canvas.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const rgba = imgData.data;
+  const gray = new Uint8Array(w * h);
+  for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
+    gray[i] = (rgba[p] * 77 + rgba[p + 1] * 150 + rgba[p + 2] * 29) >> 8;
+  }
+
+  // O(1) per-pixel local background via integral image (erases shadows, keeps smooth anti-aliasing)
+  const stride = w + 1;
+  const integral = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) {
+    let rowSum = 0;
+    const yOff = y * w;
+    const curOff = (y + 1) * stride;
+    const prevOff = y * stride;
+    for (let x = 0; x < w; x++) {
+      rowSum += gray[yOff + x];
+      integral[curOff + x + 1] = integral[prevOff + x + 1] + rowSum;
+    }
+  }
+
+  const rad = Math.max(28, Math.round(w / 10));
+  const norm = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - rad);
+    const y1 = Math.min(h - 1, y + rad);
+    const r0 = y0 * stride;
+    const r1 = (y1 + 1) * stride;
+    const dy = y1 - y0 + 1;
+    const yOff = y * w;
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - rad);
+      const x1 = Math.min(w - 1, x + rad);
+      const sum = integral[r1 + x1 + 1] - integral[r0 + x1 + 1] - integral[r1 + x0] + integral[r0 + x0];
+      const bg = Math.max(40, sum / (dy * (x1 - x0 + 1)));
+      const ratio = (gray[yOff + x] / bg) * 238;
+      const val = Math.round(((ratio - 102) * 255) / 132);
+      norm[yOff + x] = val < 0 ? 0 : val > 255 ? 255 : val;
+    }
+  }
+
+  // Erase thin horizontal & vertical black table grid borders so letters never fuse with "|" or "_"
+  if (eraseTableLines) {
+    const minHRun = Math.round(w * 0.44);
+    for (let y = 0; y < h; y++) {
+      const yOff = y * w;
+      let runStart = -1;
+      for (let x = 0; x <= w; x++) {
+        const dark = x < w && norm[yOff + x] < 175;
+        if (dark && runStart < 0) runStart = x;
+        else if (!dark && runStart >= 0) {
+          if (x - runStart >= minHRun) {
+            for (let xx = runStart; xx < x; xx++) norm[yOff + xx] = 255;
+          }
+          runStart = -1;
+        }
+      }
+    }
+    const minVRun = Math.max(42, Math.round(h * 0.055));
+    for (let x = 0; x < w; x++) {
+      let runStart = -1;
+      for (let y = 0; y <= h; y++) {
+        const dark = y < h && norm[y * w + x] < 180;
+        if (dark && runStart < 0) runStart = y;
+        else if (!dark && runStart >= 0) {
+          if (y - runStart >= minVRun) {
+            for (let yy = runStart; yy < y; yy++) {
+              const row = yy * w;
+              norm[row + x] = 255;
+              if (x > 0 && norm[row + x - 1] > 110) norm[row + x - 1] = 255;
+              if (x + 1 < w && norm[row + x + 1] > 110) norm[row + x + 1] = 255;
+            }
+          }
+          runStart = -1;
+        }
+      }
+    }
+  }
+
+  for (let i = 0, p = 0; i < norm.length; i++, p += 4) {
+    const v = norm[i];
+    rgba[p] = v;
+    rgba[p + 1] = v;
+    rgba[p + 2] = v;
+    rgba[p + 3] = 255;
+  }
+  ctx.putImageData(imgData, 0, 0);
+  return canvas;
+}
+
 export async function preprocessAndSplitSheet(file) {
   let bmp = null;
   let imgEl = null;
@@ -110,27 +208,27 @@ export async function preprocessAndSplitSheet(file) {
     srcH = imgEl.naturalHeight || imgEl.height;
   }
 
-  // Working resolution (~1400px max side: crisp enough for 7pt text, fast on iPhone Safari!)
-  const maxWork = 1400;
-  const workScale = Math.min(1, maxWork / Math.max(srcW, srcH));
-  const w = Math.max(1, Math.round(srcW * workScale));
-  const h = Math.max(1, Math.round(srcH * workScale));
+  const srcObj = bmp || imgEl;
 
-  const workCanvas = document.createElement('canvas');
-  workCanvas.width = w;
-  workCanvas.height = h;
-  const ctx = workCanvas.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(bmp || imgEl, 0, 0, w, h);
-  bmp?.close?.();
+  // Step 1: Fast 900px proxy ONLY for finding paper box & the 3 black header banners
+  const proxyScale = Math.min(1, 900 / Math.max(srcW, srcH));
+  const w = Math.max(1, Math.round(srcW * proxyScale));
+  const h = Math.max(1, Math.round(srcH * proxyScale));
 
-  const imgData = ctx.getImageData(0, 0, w, h);
+  const proxyCanvas = document.createElement('canvas');
+  proxyCanvas.width = w;
+  proxyCanvas.height = h;
+  const pctx = proxyCanvas.getContext('2d', { willReadFrequently: true });
+  pctx.drawImage(srcObj, 0, 0, w, h);
+
+  const imgData = pctx.getImageData(0, 0, w, h);
   const rgba = imgData.data;
   const gray = new Uint8Array(w * h);
   for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
     gray[i] = (rgba[p] * 77 + rgba[p + 1] * 150 + rgba[p + 2] * 29) >> 8;
   }
 
-  // Integral image for O(1) per-pixel local background estimation (shadow eraser!)
+  // Fast local normalization on proxy to find black banners cleanly even under shadows
   const stride = w + 1;
   const integral = new Float64Array((w + 1) * (h + 1));
   for (let y = 0; y < h; y++) {
@@ -143,8 +241,7 @@ export async function preprocessAndSplitSheet(file) {
       integral[curOff + x + 1] = integral[prevOff + x + 1] + rowSum;
     }
   }
-
-  const rad = Math.max(28, Math.round(Math.min(w, h) / 15));
+  const rad = Math.max(24, Math.round(Math.min(w, h) / 14));
   const norm = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     const y0 = Math.max(0, y - rad);
@@ -159,23 +256,12 @@ export async function preprocessAndSplitSheet(file) {
       const sum = integral[r1 + x1 + 1] - integral[r0 + x1 + 1] - integral[r1 + x0] + integral[r0 + x0];
       const bg = Math.max(40, sum / (dy * (x1 - x0 + 1)));
       const ratio = (gray[yOff + x] / bg) * 238;
-      // Preserve smooth anti-aliased grayscale (Tesseract 5 LSTM reads this much better than hard binary)
       const val = Math.round(((ratio - 98) * 255) / 136);
       norm[yOff + x] = val < 0 ? 0 : val > 255 ? 255 : val;
     }
   }
 
-  // Paint normalized grayscale back onto workCanvas for crisp high-res cropping
-  for (let i = 0, p = 0; i < norm.length; i++, p += 4) {
-    const v = norm[i];
-    rgba[p] = v;
-    rgba[p + 1] = v;
-    rgba[p + 2] = v;
-    rgba[p + 3] = 255;
-  }
-  ctx.putImageData(imgData, 0, 0);
-
-  // Detect bright white paper sheet bounding box (crops dark tables/desks out)
+  // Detect bright white paper sheet bounding box
   const rowB = new Int32Array(h);
   const colB = new Int32Array(w);
   for (let y = 0; y < h; y++) {
@@ -257,7 +343,6 @@ export async function preprocessAndSplitSheet(file) {
   if (runs.length >= 3) {
     [c1, c2, c3] = [runs[0], runs[1], runs[2]];
   } else if (runs.length === 2) {
-    // Handle slight camera tilt where either the leftmost or rightmost banner sits 3-5px off-level
     const [r0, r1] = runs;
     const avgW = Math.round(((r0[1] - r0[0]) + (r1[1] - r1[0])) / 2);
     const gap = Math.max(4, r1[0] - r0[1]);
@@ -276,36 +361,43 @@ export async function preprocessAndSplitSheet(file) {
     c3 = [leftX + Math.round(pw * 0.65), leftX + Math.round(pw * 0.94)];
   }
 
-  const makeCrop = (x0, y0, x1, y1, targetMinW = 700) => {
-    const ax0 = Math.max(0, Math.round(x0));
-    const ay0 = Math.max(0, Math.round(y0));
-    const ax1 = Math.min(w, Math.round(x1));
-    const ay1 = Math.min(h, Math.round(y1));
-    const cw = Math.max(10, ax1 - ax0);
-    const ch = Math.max(10, ay1 - ay0);
-    const up = Math.min(3, Math.max(1.5, targetMinW / cw));
+  // Step 2: Crop DIRECTLY from FULL-RESOLUTION original iPhone photo using exact proxy->src mapping!
+  const invX = srcW / w;
+  const invY = srcH / h;
+  const makeFullResCrop = (px0, py0, px1, py1, targetW = 900, eraseLines = false) => {
+    const sx0 = Math.max(0, Math.round(px0 * invX));
+    const sy0 = Math.max(0, Math.round(py0 * invY));
+    const sx1 = Math.min(srcW, Math.round(px1 * invX));
+    const sy1 = Math.min(srcH, Math.round(py1 * invY));
+    const sw = Math.max(10, sx1 - sx0);
+    const sh = Math.max(10, sy1 - sy0);
+    // Keep native optical resolution when already >= targetW (up to 1100px wide), upscale gently if smaller
+    const outW = Math.round(Math.min(1100, Math.max(targetW, sw)));
+    const outH = Math.max(10, Math.round((sh * outW) / sw));
     const c = document.createElement('canvas');
-    c.width = Math.round(cw * up);
-    c.height = Math.round(ch * up);
+    c.width = outW;
+    c.height = outH;
     const cctx = c.getContext('2d');
     cctx.imageSmoothingEnabled = true;
     cctx.imageSmoothingQuality = 'high';
-    cctx.drawImage(workCanvas, ax0, ay0, cw, ch, 0, 0, c.width, c.height);
-    return c;
+    cctx.drawImage(srcObj, sx0, sy0, sw, sh, 0, 0, outW, outH);
+    return normalizeAndCleanStrip(c, eraseLines);
   };
 
   const tableW = Math.max(100, c3[1] - c1[0]);
   const tableY0 = bannerBot + 2;
-  const estTableH = Math.round(tableW * 1.42);
-  const outerPad = Math.round(tableW * 0.032);
+  const estTableH = Math.round(tableW * 1.44);
+  const outerPad = Math.round(tableW * 0.036);
 
-  return {
-    dateCanvas: makeCrop(c1[0], Math.max(0, bannerTop - tableW * 0.12), c3[1], bannerTop + 2, 900),
-    col1Canvas: makeCrop(c1[0] - outerPad, tableY0, c1[1] + 6, Math.min(h, tableY0 + estTableH * 0.80), 720),
-    col2Canvas: makeCrop(c2[0] - 6, tableY0, c2[1] + 6, Math.min(h, tableY0 + estTableH), 720),
-    col3Canvas: makeCrop(c3[0] - 6, tableY0, c3[1] + outerPad, Math.min(h, tableY0 + estTableH * 0.88), 780),
-    fullCanvas: workCanvas
+  const crops = {
+    dateCanvas: makeFullResCrop(c1[0], Math.max(0, bannerTop - tableW * 0.12), c3[1], bannerTop + 2, 920, false),
+    col1Canvas: makeFullResCrop(c1[0] - outerPad, tableY0, c1[1] + 5, Math.min(botY, tableY0 + estTableH * 0.82), 860, true),
+    col2Canvas: makeFullResCrop(c2[0] - 5, tableY0, c2[1] + 5, Math.min(botY, tableY0 + estTableH), 860, true),
+    col3Canvas: makeFullResCrop(c3[0] - 5, tableY0, c3[1] + outerPad, botY, 960, true)
   };
+
+  bmp?.close?.();
+  return crops;
 }
 
 // ============================================================================

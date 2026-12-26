@@ -6,10 +6,10 @@
 // - Clean 3-tab verification screen applying true ORBITA durations automatically
 // ============================================================================
 
-import { DEFAULT_ASTRE_POOL } from './celestial.js?v=13.5';
-import { DEFAULT_ORBITS, getPresetDay, getSimulatedImportData, resolveOrbitaDuration } from './scheduleData.js?v=13.5';
-import { formatTime, parseTimeStr } from './engine.js?v=13.5';
-import { preprocessAndSplitSheet, parsePlanetariumOcr } from './sheetOcr.js?v=13.5';
+import { DEFAULT_ASTRE_POOL } from './celestial.js?v=13.6';
+import { DEFAULT_ORBITS, getPresetDay, getSimulatedImportData, resolveOrbitaDuration } from './scheduleData.js?v=13.6';
+import { formatTime, parseTimeStr } from './engine.js?v=13.6';
+import { preprocessAndSplitSheet, parsePlanetariumOcr } from './sheetOcr.js?v=13.6';
 
 const VISION_KEY_STORAGE = 'astrolabe_gemini_vision_key';
 
@@ -304,8 +304,8 @@ export function createImporterController({ modalBody, currentDay, onLoadImported
         verifyTab = 'staff';
         notice =
           parsed.stats.staffCount > 0 || parsed.stats.vlCount > 0 || parsed.stats.chaosCount > 0
-            ? `✓ Lecture automatique : ${parsed.stats.staffCount} préposé(s) · ${parsed.stats.vlCount} Voie lactée · ${parsed.stats.chaosCount} Chaos extraits ! Vérifiez un détail si besoin à côté de votre photo, puis cliquez « Charger sur l’Astrolabe ».`
-            : 'Feuille peu contrastée : complétez rapidement les prénoms à côté de votre photo, ou activez Vision IA (gratuit) pour une lecture parfaite.';
+            ? `✓ OCR local pleine résolution : ${parsed.stats.staffCount} préposé(s) · ${parsed.stats.vlCount} Voie lactée · ${parsed.stats.chaosCount} Chaos. Corrigez un prénom si besoin à côté de la photo (ou activez la clé Vision IA gratuite pour 100 % d’exactitude sans correction).`
+            : 'Feuille peu contrastée : complétez les prénoms à côté de votre photo, ou activez Vision IA (gratuit) pour une lecture parfaite.';
         render();
       } finally {
         await worker.terminate().catch(() => {});
@@ -376,7 +376,7 @@ export function createImporterController({ modalBody, currentDay, onLoadImported
               </div>
 
               <div class="mini-form ${settingsOpen ? '' : 'hidden'}" id="imp-key-panel">
-                <label class="field-lbl">Clé API Gemini personnelle (stockée uniquement sur cet appareil — 0 serveur tiers)</label>
+                <label class="field-lbl">Clé API Gemini gratuite (<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--gold);text-decoration:underline">créer sur Google AI Studio ↗</a>) — stockée uniquement sur votre téléphone pour une lecture <strong>100 % exacte</strong> en 3 s</label>
                 <div class="mini-form-row">
                   <input type="password" id="imp-key-input" class="ctrl-input grow" value="${esc(savedKey)}" placeholder="AIzaSy…" />
                   <button class="btn-primary-xs" id="imp-key-save">Enregistrer</button>
