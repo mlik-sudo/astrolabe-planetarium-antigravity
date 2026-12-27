@@ -1,5 +1,5 @@
 // ============================================================================
-// MEDITATION WEBGL ATMOSPHERIC SHADER ENGINE (V15.0 — CINEMA EDITION)
+// MEDITATION WEBGL ATMOSPHERIC SHADER ENGINE (V15.3 — LOT 1 CERTIFIED EDITION)
 // - Zero-dependency pure WebGL1/2 procedural GLSL fragment shader (0 KB libs!)
 // - Driven in real time by Tova's recorded audio clock (`u_prog` in 0..1)
 //   + live breathing wave (`u_breath` in 0..1) + true planet center (`u_center`)
@@ -40,7 +40,8 @@ uniform vec2  u_center; // normalized (0..1, 0..1) with y=0 bottom, y=1 top
 uniform float u_radius; // normalized planet radius relative to min(w,h)
 uniform float u_breath; // 0..1 smooth breath wave
 uniform float u_prog;   // 0..1 Tova voice narrative clock
-uniform float u_mode;   // 0..8 integer-like scene selector
+uniform vec4  u_cues;   // (c0, c1, c2, c3) exact per-step spoken choreography cues
+uniform float u_mode;   // 0..11 integer-like scene selector
 uniform vec3  u_colA;   // primary nebula RGB (0..1)
 uniform vec3  u_colB;   // deep backdrop RGB (0..1)
 uniform vec3  u_halo;   // halo accent RGB (0..1)
@@ -112,8 +113,11 @@ vec3 renderCosmicBase(vec2 uv, vec2 asp, vec2 pCent) {
 // u_prog 0.68..1.00: Tranquil Martian cerulean dusk, quiet breathing light
 // ============================================================================
 vec3 renderMarsBlueSunset(vec2 uv, vec2 asp, vec2 pCent) {
-  float shift = smoothWin(0.18, 0.68, u_prog);
-  float deepDusk = smoothWin(0.52, 0.92, u_prog);
+  // Exact Tova cues from meditationChoreo.js:
+  // u_cues.x = sun descent & Mie blue halo bloom (0.13..0.54)
+  // u_cues.y = deep cerulean dusk (0.45..0.86)
+  float shift = u_cues.x;
+  float deepDusk = u_cues.y;
 
   // Horizon sits gently below planet center so sun stays framed in the visible sky!
   float horizonY = clamp(pCent.y - 0.11, 0.24, 0.52);
@@ -197,7 +201,7 @@ vec3 renderPlutoEclipse(vec2 uv, vec2 asp, vec2 pCent, float rNorm) {
   col += vec3(0.92, 0.96, 1.0) * sunGlare * 0.95;
 
   // Blooming multi-layered icy-blue Rayleigh atmospheric haze around limb!
-  float ang = atan(d.y, d.x);
+  float ang = atan(d.y, d.x + 1e-6);
   float strata = 0.88 + 0.12 * sin(ang * 3.0 + u_time * 0.35) * cos(ang * 2.0 - u_time * 0.2);
   float ringDist = abs(r - ringRad * 1.015);
   float sharpRing = exp(-ringDist * (58.0 / max(0.12, ringRad * 4.2))) * strata;
@@ -220,25 +224,27 @@ vec3 renderEarthAurora(vec2 uv, vec2 asp, vec2 pCent, float rNorm) {
   vec3 col = renderCosmicBase(uv, asp, pCent);
   vec2 d = (uv - pCent) * asp;
   float r = length(d);
-  float auroraOn = smoothWin(0.28, 0.72, u_prog);
+  float shieldOn = max(0.25, u_cues.x);
+  float auroraOn = u_cues.y;
+  float flowCalm = u_cues.z;
 
   // Subtle golden solar wind curving gracefully around the left bow-shock shield
   float bowX = d.x + rNorm * 1.35 + (d.y * d.y) * 1.8;
   float windWave = sin(d.y * 34.0 - u_time * 1.4 + fbm(d * 6.0) * 3.0) * 0.5 + 0.5;
   float bowArc = exp(-abs(bowX) * 14.0) * (1.0 - smoothstep(rNorm * 0.6, rNorm * 2.4, abs(d.y)));
-  col += vec3(0.95, 0.76, 0.42) * bowArc * windWave * (0.18 + 0.14 * (1.0 - auroraOn * 0.4));
+  col += vec3(0.95, 0.76, 0.42) * bowArc * windWave * (0.18 + 0.14 * (1.0 - auroraOn * 0.4)) * (1.0 - flowCalm * 0.25);
 
   // Translucent cyan magnetosphere shield arc
   float shield = exp(-abs(r - rNorm * 1.38) * 38.0) * (1.0 - smoothstep(-0.5, 0.2, d.x / max(0.01, r)));
-  col += vec3(0.32, 0.82, 1.0) * shield * (0.20 + 0.30 * auroraOn) * (0.85 + 0.25 * u_breath);
+  col += vec3(0.32, 0.82, 1.0) * shield * (0.14 + 0.36 * shieldOn) * (0.85 + 0.25 * u_breath);
 
-  // Rippling emerald-teal & violet northern/southern aurora curtains!
+  // Rippling emerald-teal & violet northern/southern aurora curtains (softening & widening on flowCalm!)
   float curtainY = (uv.y - (pCent.y + rNorm * 0.45));
   float wave = fbm(vec2(uv.x * 4.2 + u_time * 0.14, uv.y * 2.4 - u_time * 0.09));
-  float ribbon = exp(-abs(curtainY - (wave - 0.5) * 0.24) * 11.0);
+  float ribbon = exp(-abs(curtainY - (wave - 0.5) * 0.24) * mix(11.0, 6.8, flowCalm));
   float shimmer = 0.6 + 0.4 * sin(uv.x * 16.0 - u_time * 1.1 + wave * 5.0);
   vec3 aurCol = mix(vec3(0.14, 0.92, 0.68), vec3(0.46, 0.48, 0.98), smoothstep(0.0, 0.22, curtainY + 0.05));
-  col += aurCol * ribbon * shimmer * auroraOn * (0.34 + 0.16 * u_breath);
+  col += aurCol * ribbon * mix(shimmer, 0.85, flowCalm * 0.55) * auroraOn * (0.38 + 0.12 * flowCalm + 0.18 * u_breath);
   return col;
 }
 
@@ -253,7 +259,7 @@ vec3 renderSolarEclipse(vec2 uv, vec2 asp, vec2 pCent, float rNorm) {
 
   vec2 d = (uv - pCent) * asp;
   float r = length(d);
-  float ang = atan(d.y, d.x);
+  float ang = atan(d.y, d.x + 1e-6);
 
   // Radial pearlescent coronal streamers unfurling as totality arrives!
   float rays1 = fbm(vec2(cos(ang) * 2.4 + u_time * 0.06, sin(ang) * 2.4 - u_time * 0.05));
@@ -294,9 +300,10 @@ vec3 renderNeptuneAbyss(vec2 uv, vec2 asp, vec2 pCent) {
   vec3 col = renderCosmicBase(uv, asp, pCent);
   float depth = smoothWin(0.18, 0.72, u_prog);
 
-  // Supersonic horizontal upper-atmosphere wind bands softening into tranquil ocean swell
-  float windSpeed = mix(0.45, 0.10, depth);
-  float bandNoise = fbm(vec2(uv.x * 5.0 + u_time * windSpeed, uv.y * 8.0));
+  // Supersonic horizontal upper-atmosphere wind bands softening monotonically into tranquil swell
+  float fastBand = fbm(vec2(uv.x * 5.0 + u_time * 0.42, uv.y * 8.0));
+  float slowBand = fbm(vec2(uv.x * 4.2 + u_time * 0.11, uv.y * 7.2));
+  float bandNoise = mix(fastBand, slowBand, depth);
   float swell = fbm(vec2(uv.x * 2.2 - u_time * 0.04, uv.y * 2.6 + u_time * 0.03));
 
   col += vec3(0.10, 0.34, 0.78) * bandNoise * (1.0 - depth * 0.65) * 0.24;
@@ -334,7 +341,9 @@ vec3 renderVenusClouds(vec2 uv, vec2 asp, vec2 pCent) {
 // ============================================================================
 vec3 renderMarsIronHeartbeat(vec2 uv, vec2 asp, vec2 pCent) {
   vec3 col = renderCosmicBase(uv, asp, pCent);
-  float kin = smoothWin(0.18, 0.68, u_prog);
+  float awake = u_cues.x;
+  float kin = u_cues.y;
+  float unity = u_cues.z;
 
   // Realistic calm 60 BPM double heartbeat (lub-dub) — pure multiplication (zero pow(neg) NaN on iPhone GPU!)
   float beatT = fract(u_time * 0.92);
@@ -342,17 +351,99 @@ vec3 renderMarsIronHeartbeat(vec2 uv, vec2 asp, vec2 pCent) {
   float dDub = (beatT - 0.31) * 16.0;
   float lub = exp(-(dLub * dLub));
   float dub = exp(-(dDub * dDub)) * 0.65;
-  float pulse = (lub + dub) * kin;
+  float pulse = (lub + dub) * max(awake * 0.45, kin);
 
   vec2 d = (uv - pCent) * asp;
   float r = length(d);
   float neb = fbm(d * 4.5 + vec2(u_time * 0.04, -u_time * 0.03));
 
   // Warm iron-oxide crimson & starlight gold pulse radiating outward
-  col += vec3(0.78, 0.24, 0.14) * exp(-r * 2.8) * (0.14 + 0.22 * pulse) * (0.7 + 0.5 * neb);
+  col += vec3(0.78, 0.24, 0.14) * exp(-r * 2.8) * (0.10 + 0.26 * pulse) * (0.7 + 0.5 * neb);
   float waveR = 0.12 + beatT * 0.42;
   float ring = exp(-abs(r - waveR) * 28.0) * (1.0 - beatT) * kin;
-  col += vec3(0.96, 0.62, 0.34) * ring * 0.24;
+  col += vec3(0.96, 0.62, 0.34) * ring * 0.28;
+  // Cosmic kinship unifying starlight-gold nebula veil ("parenté silencieuse")
+  col += vec3(0.94, 0.76, 0.48) * (0.04 + 0.085 * neb) * unity * (0.86 + 0.18 * u_breath);
+  return col;
+}
+
+// ============================================================================
+// MODE 9: TERRE STEP 4 — FLUID WATER CYCLE CAUSTICS & SILKY VAPOR FLOW
+// Monotonic integrated waterClock passed in u_cues.w -> 100% forward flow
+// at half the GPU cost (only 2 extra FBM calls per pixel on iPhone Metal!)
+// ============================================================================
+vec3 renderEarthWaterFlow(vec2 uv, vec2 asp, vec2 pCent) {
+  vec3 col = renderCosmicBase(uv, asp, pCent);
+  float flowOn = 0.25 + 0.75 * u_cues.x;
+  float wt = (u_cues.w > 0.0001) ? u_cues.w : (u_time * 0.12);
+
+  vec2 p = (uv - pCent) * asp * 3.4;
+  float f1 = fbm(p + vec2(wt, -wt * 0.62));
+  float f2 = fbm(p * 1.42 - vec2(wt * 0.72, wt * 0.52) + vec2(f1 * 1.5, f1 * 1.1));
+  // Silky shimmering aqua caustic ridges
+  float caustic = exp(-abs(f2 - 0.52) * 12.0);
+  float radialSoft = exp(-length((uv - pCent) * asp) * 1.45);
+  vec3 aqua = mix(vec3(0.12, 0.56, 0.78), vec3(0.46, 0.88, 0.96), f1);
+  col += aqua * (0.08 * f2 + 0.24 * caustic) * radialSoft * flowOn * (0.86 + 0.22 * u_breath);
+  return col;
+}
+
+// ============================================================================
+// MODE 10: LUNE STEP 3 — BREATH-SYNCED SILVER-INDIGO OCEANIC TIDAL SWELL
+// ============================================================================
+vec3 renderMoonTides(vec2 uv, vec2 asp, vec2 pCent) {
+  vec3 col = renderCosmicBase(uv, asp, pCent);
+  float tideOn = 0.28 + 0.72 * u_cues.x;
+  float breathLock = 0.45 + 0.55 * u_cues.y;
+
+  // Tidal ocean level rises gently on inhale (u_breath -> 1) and ebbs smoothly on exhale (u_breath -> 0)
+  float baseH = clamp(pCent.y - 0.16, 0.18, 0.42) + (u_breath - 0.5) * 0.075 * breathLock;
+  float wave1 = sin(uv.x * 7.5 + u_time * 0.55) * 0.016 + sin(uv.x * 13.0 - u_time * 0.35) * 0.008;
+  float wave2 = sin(uv.x * 5.2 - u_time * 0.42 + 1.8) * 0.022;
+  float crest1 = baseH + wave1;
+  float crest2 = baseH - 0.045 + wave2;
+
+  // Silver moonbeam reflection dancing across the rising/ebbing crest
+  float beam = exp(-abs(uv.x - pCent.x) * 3.2);
+  float ribbon1 = exp(-abs(uv.y - crest1) * 44.0);
+  float ribbon2 = exp(-abs(uv.y - crest2) * 36.0);
+  float seaBody = 1.0 - smoothstep(crest1 - 0.18, crest1 + 0.01, uv.y);
+
+  col += vec3(0.08, 0.16, 0.34) * seaBody * tideOn * 0.65;
+  col += vec3(0.68, 0.82, 0.98) * ribbon1 * (0.28 + 0.48 * beam) * tideOn;
+  col += vec3(0.38, 0.58, 0.86) * ribbon2 * (0.20 + 0.35 * beam) * tideOn;
+  return col;
+}
+
+// ============================================================================
+// MODE 11: LUNE STEP 4 — TRANQUIL LUNAR HORIZON RIDGE + APOLLO-8 EARTHRISE
+// u_cues.z / u_cues.w carry the EXACT normalized Earth coordinates synced with
+// the 2D terre.png orb (zero px desync!) + u_cues.y deepens serene earthglow.
+// ============================================================================
+vec3 renderMoonEarthrise(vec2 uv, vec2 asp, vec2 pCent) {
+  vec3 col = renderCosmicBase(uv, asp, pCent) * 0.68;
+  float rise = u_cues.x;
+  float serene = u_cues.y;
+  float ridgeY = clamp(pCent.y - 0.14, 0.20, 0.44);
+  float cr = ridgeY + 0.024 * fbm(vec2(uv.x * 4.4 + 2.3, 1.1)) - 0.010;
+
+  // Exact synced coordinates from meditationStage.js (fallback to safe default)
+  vec2 earthPos = (u_cues.z > 0.01)
+    ? vec2(u_cues.z, u_cues.w)
+    : vec2(pCent.x + 0.12, ridgeY + 0.08 + 0.17 * rise);
+  float dE = length((uv - earthPos) * asp);
+  float earthAura = exp(-dE * 3.4) * (0.16 + 0.30 * rise + 0.18 * serene) * (0.88 + 0.18 * u_breath);
+  float wideGlow  = exp(-dE * 1.6) * (0.05 + 0.12 * serene);
+  col += vec3(0.32, 0.68, 1.0) * earthAura + vec3(0.18, 0.44, 0.82) * wideGlow;
+
+  if (uv.y < cr) {
+    vec3 regolith = vec3(0.065, 0.075, 0.105);
+    float rim = exp(-abs(uv.y - cr) * 85.0) * exp(-abs(uv.x - earthPos.x) * 2.2);
+    float depthShade = clamp((cr - uv.y) * 9.0, 0.0, 1.0);
+    vec3 litCrest = regolith * (1.0 - depthShade * 0.42)
+                  + vec3(0.32, 0.54, 0.82) * rim * (0.35 + 0.45 * rise + 0.35 * serene);
+    col = mix(col, litCrest, smoothstep(0.0, 0.007, cr - uv.y));
+  }
   return col;
 }
 
@@ -378,6 +469,12 @@ void main() {
     col = renderVenusClouds(uv, asp, u_center);
   } else if (u_mode > 7.5 && u_mode < 8.5) {
     col = renderMarsIronHeartbeat(uv, asp, u_center);
+  } else if (u_mode > 8.5 && u_mode < 9.5) {
+    col = renderEarthWaterFlow(uv, asp, u_center);
+  } else if (u_mode > 9.5 && u_mode < 10.5) {
+    col = renderMoonTides(uv, asp, u_center);
+  } else if (u_mode > 10.5 && u_mode < 11.5) {
+    col = renderMoonEarthrise(uv, asp, u_center);
   } else {
     col = renderCosmicBase(uv, asp, u_center);
   }
@@ -409,52 +506,85 @@ export function createMeditationShader(canvas) {
     canvas.getContext('experimental-webgl', { alpha: false, antialias: false, depth: false, stencil: false });
   if (!gl) return null;
 
-  let prog;
-  let vbo;
-  try {
-    const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
-    const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
-    prog = gl.createProgram();
-    gl.attachShader(prog, vs);
-    gl.attachShader(prog, fs);
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-      throw new Error(gl.getProgramInfoLog(prog));
-    }
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
-
-    vbo = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  } catch (err) {
-    console.warn('Meditation WebGL shader fallback:', err);
-    return null;
-  }
-
-  gl.useProgram(prog);
-  const aPos = gl.getAttribLocation(prog, 'a_pos');
-  gl.enableVertexAttribArray(aPos);
-  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
-
-  const loc = {
-    res: gl.getUniformLocation(prog, 'u_res'),
-    time: gl.getUniformLocation(prog, 'u_time'),
-    center: gl.getUniformLocation(prog, 'u_center'),
-    radius: gl.getUniformLocation(prog, 'u_radius'),
-    breath: gl.getUniformLocation(prog, 'u_breath'),
-    prog: gl.getUniformLocation(prog, 'u_prog'),
-    mode: gl.getUniformLocation(prog, 'u_mode'),
-    colA: gl.getUniformLocation(prog, 'u_colA'),
-    colB: gl.getUniformLocation(prog, 'u_colB'),
-    halo: gl.getUniformLocation(prog, 'u_halo')
-  };
-
+  let prog = null;
+  let vbo = null;
+  let loc = null;
   let cw = 0;
   let ch = 0;
+  let contextLost = false;
+
+  // Rebuildable GPU pipeline (required by WebGL spec §5.15.2 after webglcontextrestored on iOS Safari!)
+  function initGpu() {
+    try {
+      const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
+      const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
+      const nextProg = gl.createProgram();
+      gl.attachShader(nextProg, vs);
+      gl.attachShader(nextProg, fs);
+      gl.linkProgram(nextProg);
+      if (!gl.getProgramParameter(nextProg, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(nextProg));
+      }
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+
+      const nextVbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, nextVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+      gl.useProgram(nextProg);
+      const aPos = gl.getAttribLocation(nextProg, 'a_pos');
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+      prog = nextProg;
+      vbo = nextVbo;
+      loc = {
+        res: gl.getUniformLocation(prog, 'u_res'),
+        time: gl.getUniformLocation(prog, 'u_time'),
+        center: gl.getUniformLocation(prog, 'u_center'),
+        radius: gl.getUniformLocation(prog, 'u_radius'),
+        breath: gl.getUniformLocation(prog, 'u_breath'),
+        prog: gl.getUniformLocation(prog, 'u_prog'),
+        cues: gl.getUniformLocation(prog, 'u_cues'),
+        mode: gl.getUniformLocation(prog, 'u_mode'),
+        colA: gl.getUniformLocation(prog, 'u_colA'),
+        colB: gl.getUniformLocation(prog, 'u_colB'),
+        halo: gl.getUniformLocation(prog, 'u_halo')
+      };
+      return true;
+    } catch (err) {
+      console.warn('Meditation WebGL shader fallback:', err);
+      prog = null;
+      vbo = null;
+      loc = null;
+      return false;
+    }
+  }
+
+  if (!initGpu()) return null;
+
+  const onContextLost = (e) => {
+    e.preventDefault();
+    contextLost = true;
+    prog = null;
+    vbo = null;
+    loc = null;
+  };
+  const onContextRestored = () => {
+    cw = 0;
+    ch = 0;
+    contextLost = !initGpu();
+  };
+  canvas.addEventListener('webglcontextlost', onContextLost, false);
+  canvas.addEventListener('webglcontextrestored', onContextRestored, false);
 
   return {
+    isAlive() {
+      return Boolean(prog && loc) && !contextLost && !gl.isContextLost();
+    },
     resize(cssW, cssH) {
+      if (!prog || contextLost || gl.isContextLost()) return;
       // Cap shader DPR at 1.5 -> effortless 60-120fps on every iPhone with silky gradients!
       const dpr = Math.min(1.5, window.devicePixelRatio || 1);
       const nw = Math.max(2, Math.floor(cssW * dpr));
@@ -467,8 +597,8 @@ export function createMeditationShader(canvas) {
         gl.viewport(0, 0, cw, ch);
       }
     },
-    render({ time, cssW, cssH, cx, cy, dia, breath, audioProgress, mode, colA, colB, halo }) {
-      if (gl.isContextLost()) return;
+    render({ time, cssW, cssH, cx, cy, dia, breath, audioProgress, c0 = 0, c1 = 0, c2 = 0, c3 = 0, mode, colA, colB, halo }) {
+      if (!prog || !loc || contextLost || gl.isContextLost()) return;
       this.resize(cssW, cssH);
       gl.useProgram(prog);
       gl.uniform2f(loc.res, cw, ch);
@@ -477,6 +607,7 @@ export function createMeditationShader(canvas) {
       gl.uniform1f(loc.radius, (dia * 0.5) / Math.max(1, Math.min(cssW, cssH)));
       gl.uniform1f(loc.breath, breath);
       gl.uniform1f(loc.prog, audioProgress);
+      gl.uniform4f(loc.cues, c0, c1, c2, c3);
       gl.uniform1f(loc.mode, mode);
       gl.uniform3f(loc.colA, colA[0] / 255, colA[1] / 255, colA[2] / 255);
       gl.uniform3f(loc.colB, colB[0] / 255, colB[1] / 255, colB[2] / 255);
@@ -484,12 +615,17 @@ export function createMeditationShader(canvas) {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
     destroy() {
+      canvas.removeEventListener('webglcontextlost', onContextLost, false);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored, false);
       try {
         if (vbo) gl.deleteBuffer(vbo);
         if (prog) gl.deleteProgram(prog);
       } catch {
         // ignore
       }
+      prog = null;
+      vbo = null;
+      loc = null;
     }
   };
 }

@@ -11,7 +11,7 @@
 //      lunch extraction, per-show inside assignment, and volant coverage linking.
 // ============================================================================
 
-import { resolveOrbitaDuration } from './scheduleData.js?v=15.0';
+import { resolveOrbitaDuration } from './scheduleData.js?v=15.3';
 
 const SHOW_CATALOG = {
   voie_lactee: [

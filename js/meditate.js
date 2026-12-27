@@ -10,8 +10,8 @@
 // - Web Audio `GainNode` mixer routing for true iOS Safari volume & smooth fades
 // ============================================================================
 
-import { MEDITATIONS, getPlanetImageUrl } from './celestial.js?v=15.0';
-import { createMeditationStage } from './meditationStage.js?v=15.0';
+import { MEDITATIONS, getPlanetImageUrl } from './celestial.js?v=15.3';
+import { createMeditationStage } from './meditationStage.js?v=15.3';
 
 const RHYTHMS = {
   '5-5': {
@@ -539,7 +539,8 @@ export function createMeditationController({ modalRoot, onClose }) {
 
   // Pre-allocated frame telemetry object (ZERO per-frame GC allocations at 120Hz!)
   const frameTelemetry = { breath: 0.5, audioProgress: 0 };
-  let silentStepStartMs = performance.now();
+  let silentElapsedMs = 0;
+  let lastFrameNowMs = performance.now();
   let lastChoreoKey = '';
 
   // Called once per frame inside the SINGLE stage rAF loop (zero extra rAF, zero querySelector!)
@@ -561,16 +562,20 @@ export function createMeditationController({ modalRoot, onClose }) {
     const key = `${astreId}:${stepIdx}`;
     if (key !== lastChoreoKey) {
       lastChoreoKey = key;
-      silentStepStartMs = nowMs;
+      silentElapsedMs = 0;
+      lastFrameNowMs = nowMs;
+    } else {
+      const dtMs = Math.min(120, Math.max(0, nowMs - lastFrameNowMs));
+      lastFrameNowMs = nowMs;
+      if (playing) silentElapsedMs += dtMs;
     }
     const activeAudio = customAudio || studioAudio;
     let prog = 0;
-    if (activeAudio && Number.isFinite(activeAudio.duration) && activeAudio.duration > 0 && (voiceOn || activeAudio.currentTime > 0)) {
+    if (voiceOn && activeAudio && Number.isFinite(activeAudio.duration) && activeAudio.duration > 0) {
       prog = Math.max(0, Math.min(1, (activeAudio.currentTime || 0) / activeAudio.duration));
     } else {
-      // Gentle 34-second silent cinema arc when Voice is OFF so silent contemplation still breathes & evolves!
-      const elapsedSec = Math.max(0, (nowMs - silentStepStartMs) * 0.001);
-      prog = Math.min(1, elapsedSec / 34.0);
+      // Gentle 34-second pause-aware silent cinema arc when Voice is OFF!
+      prog = Math.min(1, (silentElapsedMs * 0.001) / 34.0);
     }
     frameTelemetry.breath = b.progress;
     frameTelemetry.audioProgress = prog;
@@ -893,8 +898,10 @@ export function createMeditationController({ modalRoot, onClose }) {
     uiLayer.querySelector('#med-pure-tap')?.addEventListener('click', () => bumpWakeImmersion());
 
     const togglePlay = () => {
-      if (playing) pausedBreathOffsetMs += performance.now() - breathStartMs;
-      else breathStartMs = performance.now();
+      const now = performance.now();
+      if (playing) pausedBreathOffsetMs += now - breathStartMs;
+      else breathStartMs = now;
+      lastFrameNowMs = now;
       playing = !playing;
       syncAudioPad();
       if (playing && voiceOn) speakCurrentStep();
@@ -907,6 +914,12 @@ export function createMeditationController({ modalRoot, onClose }) {
 
     uiLayer.querySelector('#med-voice')?.addEventListener('click', () => {
       voiceOn = !voiceOn;
+      const activeAudio = customAudio || studioAudio;
+      if (!voiceOn && activeAudio && Number.isFinite(activeAudio.duration) && activeAudio.duration > 0) {
+        // Seamless handoff from Tova audio clock to silent cinema clock (zero freeze & zero jump!)
+        silentElapsedMs = (activeAudio.currentTime / activeAudio.duration) * 34000;
+        lastFrameNowMs = performance.now();
+      }
       if (playing && voiceOn) speakCurrentStep();
       else stopVoice(false);
       render();
@@ -1060,6 +1073,9 @@ export function createMeditationController({ modalRoot, onClose }) {
       mixerOpen = false;
       breathStartMs = performance.now();
       pausedBreathOffsetMs = 0;
+      silentElapsedMs = 0;
+      lastFrameNowMs = breathStartMs;
+      lastChoreoKey = '';
       render();
 
       pointerHandler = (e) => bumpWakeImmersion(e.type === 'pointerdown');

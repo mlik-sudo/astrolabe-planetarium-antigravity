@@ -11,8 +11,9 @@
 // - Single unified 60/120Hz rAF loop with zero per-frame allocations
 // ============================================================================
 
-import { getPlanetImageUrl } from './celestial.js?v=15.0';
-import { createMeditationShader } from './meditationShader.js?v=15.0';
+import { getPlanetImageUrl } from './celestial.js?v=15.3';
+import { createMeditationShader } from './meditationShader.js?v=15.3';
+import { evaluateChoreography, smoothstep } from './meditationChoreo.js?v=15.3';
 
 const PLANET_PALETTES = {
   mars: { nebulaA: [190, 88, 52], nebulaB: [42, 26, 62], halo: [232, 122, 78] },
@@ -27,21 +28,27 @@ const PLANET_PALETTES = {
   soleil: { nebulaA: [245, 178, 68], nebulaB: [74, 38, 22], halo: [255, 204, 102] }
 };
 
-function smoothstep(e0, e1, x) {
-  const t = Math.max(0, Math.min(1, (x - e0) / Math.max(1e-5, e1 - e0)));
-  return t * t * (3 - 2 * t);
-}
-
-function getShaderMode(astreId, stepIdx) {
-  if (astreId === 'mars' && stepIdx === 3) return 1; // Live Ochre -> Blue Sunset
-  if (astreId === 'pluton' && stepIdx === 3) return 2; // Live Backlit Blue Ring Eclipse
-  if (astreId === 'terre' && stepIdx === 2) return 3; // Live Solar Wind -> Polar Auroras
-  if (astreId === 'soleil' && stepIdx === 3) return 4; // Live Total Solar Eclipse + Corona
-  if (astreId === 'mercure' && stepIdx === 1) return 5; // Live Day/Night Terminator Ribbon
-  if (astreId === 'neptune' && (stepIdx === 2 || stepIdx === 3)) return 6; // Deep Abyssal Swell
-  if (astreId === 'venus' && stepIdx === 1) return 7; // Golden Cloud-Deck Ascent
-  if (astreId === 'mars' && stepIdx === 2) return 8; // Stellar Iron 60-BPM Heartbeat
-  return 0; // Deep Volumetric Observatory Nebula
+// Palette helper: gently blend RGB toward warm gold or cool sapphire based on spoken choreography cues
+const TMP_COLA = [0, 0, 0];
+const TMP_HALO = [0, 0, 0];
+function tintRgb(out, base, warm, cool) {
+  let r = base[0];
+  let g = base[1];
+  let b = base[2];
+  if (warm > 0.005) {
+    r += (245 - r) * warm;
+    g += (186 - g) * warm;
+    b += (104 - b) * warm;
+  }
+  if (cool > 0.005) {
+    r += (88 - r) * cool;
+    g += (174 - g) * cool;
+    b += (248 - b) * cool;
+  }
+  out[0] = r;
+  out[1] = g;
+  out[2] = b;
+  return out;
 }
 
 export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } = {}) {
@@ -52,6 +59,9 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
   const imgCache = new Map();
   let rafId = null;
   let startTs = performance.now();
+  let prevNowTs = startTs;
+  let moteClock = 0;
+  let waterClock = 0.01;
 
   let w = Math.max(320, window.innerWidth);
   let h = Math.max(240, window.innerHeight);
@@ -275,20 +285,27 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
     }
 
     const t = reducedMotion ? 0 : (nowTs - startTs) * 0.001;
+    const dtSec = Math.min(0.05, Math.max(0, (nowTs - prevNowTs) * 0.001));
+    prevNowTs = nowTs;
     const pal = PLANET_PALETTES[astreId] || PLANET_PALETTES.mars;
     const isPortrait = w < 640;
 
-    // Scene flags
+    // Scene flags (Lot 1: Mars, Terre, Lune fully cue-driven!)
     const isMarsGravity = astreId === 'mars' && stepIdx === 0;
     const isMarsSilence = astreId === 'mars' && stepIdx === 1;
     const isMarsSunset = astreId === 'mars' && stepIdx === 3;
+    const isMarsReturn = astreId === 'mars' && stepIdx === 4;
     const isPlutoHeart = astreId === 'pluton' && stepIdx === 2;
     const isPlutoHaze = astreId === 'pluton' && stepIdx === 3;
     const isPlutoCharon = astreId === 'pluton' && stepIdx === 4;
     const isEarthOverview = astreId === 'terre' && stepIdx === 0;
+    const isEarthAir = astreId === 'terre' && stepIdx === 1;
     const isEarthAurora = astreId === 'terre' && stepIdx === 2;
+    const isEarthReturn = astreId === 'terre' && stepIdx === 4;
     const isMoonPhases = astreId === 'lune' && stepIdx === 0;
+    const isMoonFloat = astreId === 'lune' && stepIdx === 1;
     const isMoonEarthrise = astreId === 'lune' && stepIdx === 3;
+    const isMoonReturn = astreId === 'lune' && stepIdx === 4;
     const isMercuryDawn = astreId === 'mercure' && stepIdx === 1;
     const isMercuryDrops = astreId === 'mercure' && stepIdx === 2;
     const isVenusDual = astreId === 'venus' && (stepIdx === 0 || stepIdx === 1);
@@ -309,13 +326,46 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
     smoothProg += (targetProg - smoothProg) * (reducedMotion ? 1.0 : 0.14);
     const prog = Math.max(0, Math.min(1, smoothProg));
 
+    // Evaluate exact Tova spoken-cue choreography (zero per-frame allocations!)
+    const choreo = evaluateChoreography(astreId, stepIdx, prog);
+    const colA = tintRgb(TMP_COLA, pal.nebulaA, choreo.warmShift, choreo.coolShift);
+    const haloCol = tintRgb(TMP_HALO, pal.halo, choreo.warmShift, choreo.coolShift);
+
     const cx = smoothCx;
     const cy = smoothCy;
     const breath = breathProgress;
 
-    // 1. REAL-TIME WEBGL GPU ATMOSPHERIC SHADER (or graceful 2D fallback)
-    const shaderMode = getShaderMode(astreId, stepIdx);
-    if (shader) {
+    // Exact shared WebGL/2D horizon coordinates (prevents any star/landscape leak or Earthrise desync!)
+    const pCentNormY = 1.0 - cy / Math.max(1, h);
+    const marsHorizNormY = Math.max(0.24, Math.min(0.52, pCentNormY - 0.11));
+    const marsHoriz2D = 1.0 - marsHorizNormY;
+    const moonRidgeNormY = Math.max(0.20, Math.min(0.44, pCentNormY - 0.14));
+    const moonHoriz2D = 1.0 - moonRidgeNormY;
+
+    // Monotonic integrated physics clocks (ZERO backwards inversion when decelerating + Pause-aware!)
+    const gravBoost = isMarsGravity
+      ? (1.0 + choreo.c1 * 1.95 * (1.0 - choreo.c2 * 0.72))
+      : isMoonFloat
+        ? (1.0 + choreo.c0 * 1.65)
+        : 1.0;
+    if (playing && !reducedMotion) {
+      moteClock += dtSec * gravBoost;
+      waterClock += dtSec * (0.18 - 0.115 * choreo.c1);
+    }
+
+    // Shared normalized Apollo-8 Earthrise position passed to BOTH WebGL Mode 11 and 2D `terre.png`!
+    const earthNormX = Math.max(0.18, Math.min(0.82, (cx / Math.max(1, w)) + (isPortrait ? 0.10 : 0.08)));
+    const earthNormY = Math.min(
+      0.86,
+      moonRidgeNormY + 0.075 + 0.185 * choreo.c0 + (reducedMotion ? 0 : Math.sin(t * 0.4) * 0.004)
+    );
+    const shaderC2 = isMoonEarthrise ? earthNormX : choreo.c2;
+    const shaderC3 = isMoonEarthrise ? earthNormY : (choreo.shaderMode === 9 ? waterClock : choreo.c3);
+
+    const shaderAlive = Boolean(shader && shader.isAlive());
+
+    // 1. REAL-TIME WEBGL GPU ATMOSPHERIC SHADER (driven by exact Tova cues!)
+    if (shaderAlive) {
       shader.render({
         time: t,
         cssW: w,
@@ -325,10 +375,14 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
         dia: smoothDia,
         breath,
         audioProgress: prog,
-        mode: shaderMode,
-        colA: pal.nebulaA,
+        c0: choreo.c0,
+        c1: choreo.c1,
+        c2: shaderC2,
+        c3: shaderC3,
+        mode: choreo.shaderMode,
+        colA,
         colB: pal.nebulaB,
-        halo: pal.halo
+        halo: haloCol
       });
       ctx.clearRect(0, 0, w, h);
     } else {
@@ -341,14 +395,19 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
       ctx.fillRect(0, 0, w, h);
     }
 
-    // 2. Multi-depth twinkling starfield (on Mars Step 4, upper stars emerge gradually as dusk deepens!)
-    const marsStarVis = isMarsSunset ? (0.14 + 0.72 * smoothstep(0.32, 0.82, prog)) : 1.0;
+    // 2. Multi-depth twinkling starfield (dynamically horizon-clipped for Mars 4 & Lune 4!)
+    // - Mars Step 4: zenith stars emerge gently as blue dusk deepens (`choreo.c1`)
+    // - Lune Step 1: star twinkling stills into hushed mineral silence (`choreo.c1`)
+    const marsStarVis = isMarsSunset ? (0.12 + 0.78 * choreo.c1) : 1.0;
+    const twinkleAmp = isMoonPhases ? (0.58 * (1.0 - choreo.c1 * 0.72)) : 0.58;
     for (const s of stars) {
-      if (isMarsSunset && s.y > 0.56) continue; // stars only in the Martian sky above the canyon ridge
+      if (isMarsSunset && s.y > marsHoriz2D - 0.035) continue;
+      if (isMoonEarthrise && s.y > moonHoriz2D - 0.025) continue;
       const sx = ((s.x + t * 0.0005 * s.depth) % 1) * w;
       const sy = s.y * h;
-      const tw = reducedMotion ? 0.55 : 0.22 + 0.58 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
-      ctx.globalAlpha = tw * marsStarVis * (isMarsSunset ? (1 - s.y * 1.45) : 1);
+      const tw = reducedMotion ? 0.55 : 0.24 + twinkleAmp * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
+      const marsFade = isMarsSunset ? Math.max(0, 1 - s.y / Math.max(0.22, marsHoriz2D)) : 1;
+      ctx.globalAlpha = tw * marsStarVis * marsFade;
       ctx.fillStyle = s.tint;
       ctx.beginPath();
       ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
@@ -356,32 +415,56 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
     }
     ctx.globalAlpha = 1;
 
-    // 3. Choreographed stardust motes (Mars Step 1 38% gravity: gentle upward buoyant lift!)
-    const gravBoost = isMarsGravity ? 1.0 + smoothstep(0.28, 0.75, prog) * 1.85 : 1.0;
+    // 3. Choreographed stardust motes (monotonic `moteClock` -> silky lift & deceleration, zero reversal!)
     for (const m of motes) {
       const mx = (((m.x + t * m.vx) % 1) + 1) % 1 * w;
-      const my = (((m.y + t * m.vy * gravBoost) % 1) + 1) % 1 * h;
+      const my = (((m.y + moteClock * m.vy) % 1) + 1) % 1 * h;
+      if (isMoonEarthrise && my > moonHoriz2D * h - 4) continue;
+      if (isMarsSunset && my > marsHoriz2D * h - 6) continue;
       const ma = reducedMotion ? 0.12 : 0.07 + 0.14 * (0.5 + 0.5 * Math.sin(t * 0.85 + m.phase));
-      ctx.fillStyle = `rgba(245, 224, 178, ${(ma * (isMarsSunset ? 0.35 : 1)).toFixed(3)})`;
+      ctx.fillStyle = `rgba(245, 224, 178, ${(ma * ((isMarsSunset || isMoonEarthrise) ? 0.35 : 1)).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(mx, my, m.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 3B. Mars Step 2: Acoustic ripples entering from outside & dissolving into quiet atmosphere!
+    // 3B. Mars Step 2: High-pitched acoustic ripples smoothing & dissolving into thin-atmosphere silence (`c0`),
+    // followed by a serene wide stillness aura (`c1`, "un silence vaste")!
     if (isMarsSilence) {
-      const calm = smoothstep(0.20, 0.85, prog);
+      const calm = choreo.c0;
+      const vast = choreo.c1;
+      const jitterAmp = (1.0 - calm) * 3.5;
       for (let k = 0; k < 4; k++) {
         const phase = (t * 0.22 + k * 0.25) % 1;
         const rWave = smoothDia * (1.85 - phase * 1.15);
-        const fade = Math.sin(phase * Math.PI) * (1.0 - calm * 0.82) * (1.0 - phase * 0.55);
+        const fade = Math.sin(phase * Math.PI) * (1.0 - calm * 0.88) * (1.0 - phase * 0.55);
         if (fade > 0.015) {
-          ctx.strokeStyle = `rgba(236, 152, 108, ${(fade * 0.28).toFixed(3)})`;
-          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = `rgba(236, 152, 108, ${(fade * 0.30).toFixed(3)})`;
+          ctx.lineWidth = 1.15 + (1.0 - calm) * 0.45;
           ctx.beginPath();
-          ctx.arc(cx, cy, rWave, 0, Math.PI * 2);
+          if (jitterAmp > 0.35 && !reducedMotion) {
+            const segs = 48;
+            for (let s = 0; s <= segs; s++) {
+              const a = (s / segs) * Math.PI * 2;
+              const rr = rWave + Math.sin(a * 12 + t * 4.5 + k) * jitterAmp;
+              const px = cx + Math.cos(a) * rr;
+              const py = cy + Math.sin(a) * rr;
+              if (s === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+          } else {
+            ctx.arc(cx, cy, rWave, 0, Math.PI * 2);
+          }
           ctx.stroke();
         }
+      }
+      if (vast > 0.02) {
+        const sRad = smoothDia * (0.86 + breath * 0.10);
+        ctx.strokeStyle = `rgba(176, 206, 240, ${(0.20 * vast * (0.75 + 0.25 * breath)).toFixed(3)})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, sRad, 0, Math.PI * 2);
+        ctx.stroke();
       }
     }
 
@@ -433,7 +516,7 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
     // 4A. Mars Step 4: Live WebGL Ochre->Blue Sunset Shader drives 100% of the sky transition!
     // We also layer subtle photographic Martian valley silhouette texture at deep dusk if WebGL fell back.
     if (isMarsSunset) {
-      if (!shader) {
+      if (!shaderAlive) {
         const valleyImg = getImg(MARS_VALLEY_URL);
         if (valleyImg && valleyImg.complete && valleyImg.naturalWidth) {
           const scale = Math.max(w / valleyImg.naturalWidth, h / valleyImg.naturalHeight) * 1.05;
@@ -452,7 +535,7 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
     // At prog 0.0 -> 0.45, Pluto's HD orb smoothly dims into the WebGL backlit obsidian eclipse + blue Rayleigh ring!
     if (isPlutoHaze) {
       const eclipseAmt = smoothstep(0.16, 0.56, prog);
-      if (!shader) {
+      if (!shaderAlive) {
         const hazeImg = getImg(PLUTO_HAZE_URL);
         const softPluto = getPlutoSoftSprite(hazeImg);
         if (softPluto) {
@@ -468,9 +551,51 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
       if (eclipseAmt > 0.78) skipStandardOrb = true;
     }
 
+    // 4C. Lune Step 4: Iconic Apollo-8 Earthrise!
+    // The WebGL lunar horizon ridge IS the Moon we stand on -> skip floating Moon orb (ZERO double Moon!),
+    // and render luminous blue `terre.png` at the EXACT shared WebGL coordinates (earthNormX, earthNormY)!
+    if (isMoonEarthrise) {
+      const riseAmt = choreo.c0;
+      const sereneAmt = choreo.c1;
+      const earthImg = getImg(getPlanetImageUrl('terre'));
+      const ex = earthNormX * w;
+      const ey = (1.0 - earthNormY) * h;
+      const er = Math.max(28, smoothDia * 0.34) * (1.0 + (reducedMotion ? 0 : (breath - 0.5) * 0.032));
+      const horizonPx = moonHoriz2D * h + 6;
+
+      ctx.save();
+      // Clip cleanly above the lunar horizon so Earth physically emerges from behind the Moon!
+      ctx.beginPath();
+      ctx.rect(0, 0, w, horizonPx);
+      ctx.clip();
+
+      const eg = ctx.createRadialGradient(ex, ey, er * 0.25, ex, ey, er * 2.35);
+      eg.addColorStop(0, `rgba(116, 204, 255, ${(0.20 + 0.26 * riseAmt + 0.14 * sereneAmt).toFixed(3)})`);
+      eg.addColorStop(0.55, `rgba(74, 152, 238, ${(0.08 + 0.10 * sereneAmt).toFixed(3)})`);
+      eg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = eg;
+      ctx.beginPath();
+      ctx.arc(ex, ey, er * 2.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle breathing sapphire orbital halo around rising Earth
+      ctx.strokeStyle = `rgba(142, 214, 255, ${(0.14 + 0.16 * sereneAmt + breath * 0.12).toFixed(3)})`;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(ex, ey, er * (1.10 + breath * 0.045), 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (earthImg && earthImg.complete && earthImg.naturalWidth) {
+        ctx.globalAlpha = 0.38 + 0.62 * riseAmt;
+        ctx.drawImage(earthImg, ex - er, ey - er, er * 2, er * 2);
+      }
+      ctx.restore();
+      skipStandardOrb = true;
+    }
+
     // 5. Monumental Living Celestial Orb (with audio-synced choreography!)
     const plutoFade = isPlutoHaze ? Math.max(0, 1 - smoothstep(0.16, 0.58, prog)) : 1.0;
-    const orbAlpha = isMarsSunset ? 0 : plutoFade;
+    const orbAlpha = (isMarsSunset || isMoonEarthrise) ? 0 : plutoFade;
 
     if (!skipStandardOrb && orbAlpha > 0.01) {
       ctx.save();
@@ -479,16 +604,29 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
       const isSaturn = astreId === 'saturne';
       const isSun = astreId === 'soleil';
       const floatY = reducedMotion ? 0 : Math.sin(t * 0.55) * 4.5;
-      // Audio-synced gentle camera moves:
-      // - Mars Step 1 (38% gravity): subtle buoyant levitation upward!
-      // - Earth Step 1 (Overview Effect): gentle orbital pull-back revealing the thin blue halo!
-      const levitationY = isMarsGravity ? -smoothstep(0.28, 0.80, prog) * 11.0 : 0;
-      const overviewZoom = isEarthOverview ? (1.07 - smoothstep(0.22, 0.78, prog) * 0.11) : 1.0;
+      // Audio-synced gentle camera & buoyancy moves (Lot 1 calibrated to exact Tova cues!):
+      // - Mars I (38% gravity) & Lune II (1/6 gravity): buoyant upward levitation
+      // - Mars V: smooth return downward as Earth gravity settles back
+      // - Terre I (Overview Effect): orbital pull-back; Terre V: gentle homecoming descent
+      const levitationY = isMarsGravity
+        ? -choreo.c1 * 14.0
+        : isMoonFloat
+          ? -choreo.c0 * 13.0
+          : isMarsReturn
+            ? -(1.0 - choreo.c1) * 7.0
+            : 0;
+      const overviewZoom = isEarthOverview
+        ? (1.08 - choreo.c1 * 0.13)
+        : isEarthReturn
+          ? (0.96 + choreo.c0 * 0.08)
+          : 1.0;
       const breathScale = (1.0 + (reducedMotion ? 0 : (breath - 0.5) * 0.044)) * overviewZoom;
       const drawDia = smoothDia * breathScale;
       const oy = cy + floatY + levitationY;
 
-      const [hr, hg, hb] = pal.halo;
+      const hr = Math.round(haloCol[0]);
+      const hg = Math.round(haloCol[1]);
+      const hb = Math.round(haloCol[2]);
       const outerR = drawDia * (isSun ? 1.08 : isSaturn ? 0.72 : 0.92) * (0.94 + breath * 0.14);
       const aura = ctx.createRadialGradient(cx, oy, drawDia * 0.14, cx, oy, outerR);
       aura.addColorStop(0, `rgba(${hr},${hg},${hb},${(isSun ? 0.30 : 0.20 + breath * 0.08).toFixed(3)})`);
@@ -534,16 +672,41 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
         }
       }
 
-      // Earth Step 3: Crisp magnetosphere inner aurora ribbons synced to Tova's voice
+      // Terre Step 2: Razor-thin 30km luminous sapphire atmospheric rim ("un vernis d'air")
+      if (isEarthAir) {
+        const rimVis = 0.25 + 0.75 * choreo.c0;
+        const rimR = drawDia * 0.502;
+        ctx.save();
+        ctx.strokeStyle = `rgba(118, 210, 255, ${(0.55 * rimVis * (0.78 + 0.22 * breath)).toFixed(3)})`;
+        ctx.lineWidth = 2.6 + breath * 1.4;
+        ctx.beginPath();
+        ctx.arc(cx, oy, rimR, 0, Math.PI * 2);
+        ctx.stroke();
+        // Flowing cool forest/ocean breath ribbons emerging at choreo.c1
+        if (choreo.c1 > 0.02) {
+          for (let k = 0; k < 2; k++) {
+            const br = drawDia * (0.57 + k * 0.07) * (0.97 + breath * 0.05);
+            const ang = t * (0.28 - k * 0.08) + k * 2.1;
+            ctx.strokeStyle = `rgba(148, 232, 245, ${(0.22 * choreo.c1).toFixed(3)})`;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(cx, oy, br, ang, ang + Math.PI * 0.55);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      // Earth Step 3: Crisp magnetosphere inner aurora ribbons synced to exact Tova 0.31 cue!
       if (isEarthAurora) {
-        const aurVis = smoothstep(0.28, 0.72, prog);
+        const aurVis = choreo.c1;
         for (let k = 0; k < 3; k++) {
           const ar = drawDia * (0.56 + k * 0.06) * (0.98 + breath * 0.045);
           const aStart = -Math.PI * 0.82 + Math.sin(t * 0.5 + k) * 0.09;
           const aEnd = -Math.PI * 0.18 + Math.cos(t * 0.4 + k) * 0.09;
           ctx.strokeStyle = k === 1
-            ? `rgba(110, 240, 200, ${((0.18 + breath * 0.18) * (0.25 + 0.75 * aurVis)).toFixed(3)})`
-            : `rgba(116, 188, 255, ${((0.12 + breath * 0.10) * (0.25 + 0.75 * aurVis)).toFixed(3)})`;
+            ? `rgba(110, 240, 200, ${((0.18 + breath * 0.20) * (0.18 + 0.82 * aurVis)).toFixed(3)})`
+            : `rgba(116, 188, 255, ${((0.12 + breath * 0.10) * (0.18 + 0.82 * aurVis)).toFixed(3)})`;
           ctx.lineWidth = 2.3 - k * 0.5;
           ctx.beginPath();
           ctx.arc(cx, oy, ar, aStart, aEnd);
@@ -551,26 +714,49 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
         }
       }
 
-      // Moon Step 4: Distant luminous blue Earthrise smoothly ascending!
-      if (isMoonEarthrise) {
-        const riseAmt = smoothstep(0.10, 0.62, prog);
-        const earthImg = getImg(getPlanetImageUrl('terre'));
-        const er = Math.max(16, drawDia * 0.13);
-        const ex = cx + drawDia * 0.46;
-        const ey = oy - drawDia * (0.04 + 0.28 * riseAmt) + (reducedMotion ? 0 : Math.sin(t * 0.4) * 3);
-        const eg = ctx.createRadialGradient(ex, ey, 2, ex, ey, er * 2.2);
-        eg.addColorStop(0, `rgba(110, 190, 255, ${(0.15 + 0.30 * riseAmt).toFixed(3)})`);
-        eg.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = eg;
+      // Lune Step 2: Soft pearlescent silver weightless cushion cradling the Moon (`choreo.c1`)
+      if (isMoonFloat && choreo.c1 > 0.02) {
+        const mistY = oy + drawDia * 0.42;
+        const mg = ctx.createRadialGradient(cx, mistY, 4, cx, mistY, drawDia * 0.68);
+        mg.addColorStop(0, `rgba(222, 236, 255, ${(0.22 * choreo.c1 * (0.8 + 0.2 * breath)).toFixed(3)})`);
+        mg.addColorStop(0.6, `rgba(174, 198, 232, ${(0.09 * choreo.c1).toFixed(3)})`);
+        mg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = mg;
         ctx.beginPath();
-        ctx.arc(ex, ey, er * 2.2, 0, Math.PI * 2);
+        ctx.ellipse(cx, mistY, drawDia * 0.68, drawDia * 0.24, 0, 0, Math.PI * 2);
         ctx.fill();
-        if (earthImg && earthImg.complete && earthImg.naturalWidth) {
-          ctx.save();
-          ctx.globalAlpha = orbAlpha * (0.35 + 0.65 * riseAmt);
-          ctx.drawImage(earthImg, ex - er, ey - er, er * 2, er * 2);
-          ctx.restore();
-        }
+      }
+
+      // Mars Step 1: Weightless serenity inner halo blooming as floating thoughts settle (`choreo.c2`)
+      if (isMarsGravity && choreo.c2 > 0.02) {
+        ctx.strokeStyle = `rgba(245, 206, 158, ${(0.22 * choreo.c2 * (0.78 + 0.22 * breath)).toFixed(3)})`;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(cx, oy, drawDia * (0.60 + breath * 0.04), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Terre Step 1: Crisp orbital sapphire limb clarity at Overview Effect climax (`choreo.c2`)
+      if (isEarthOverview && choreo.c2 > 0.02) {
+        ctx.strokeStyle = `rgba(124, 212, 255, ${(0.44 * choreo.c2 * (0.82 + 0.18 * breath)).toFixed(3)})`;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(cx, oy, drawDia * 0.504, -Math.PI * 0.85, Math.PI * 0.15);
+        ctx.stroke();
+      }
+
+      // Mars Step 5 & Lune Step 5: Warm grounded dawn landing rim on lower limb!
+      if ((isMarsReturn && choreo.c1 > 0.02) || (isMoonReturn && choreo.c0 > 0.02)) {
+        const landAmt = isMarsReturn ? choreo.c1 : choreo.c0;
+        ctx.save();
+        ctx.strokeStyle = isMarsReturn
+          ? `rgba(248, 202, 128, ${(0.42 * landAmt * (0.82 + 0.18 * breath)).toFixed(3)})`
+          : `rgba(246, 226, 182, ${(0.38 * landAmt * (0.82 + 0.18 * breath)).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, oy, drawDia * 0.515, Math.PI * 0.14, Math.PI * 0.86);
+        ctx.stroke();
+        ctx.restore();
       }
 
       // Pluton Step 5: Companion moon Charon gliding smoothly into tidal-lock beside Pluton!
@@ -637,16 +823,17 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
         }
       }
 
-      // Lune Step 1: Gentle translucent lunar phase shadow gliding calmly ("qui croît et décroît")
-      if (isMoonPhases) {
-        const ph = 0.5 + 0.5 * Math.sin(t * 0.28 + prog * Math.PI);
+      // Lune Step 1: Continuous lunar phase progression ("qui croît et décroît sans jamais se hâter")
+      // Sweeps calmly across the Moon during 0.02..0.34 (`c0`), then lifts smoothly (`c2`) into full silver stillness!
+      if (isMoonPhases && choreo.c2 > 0.015) {
+        const sweep = -0.34 + choreo.c0 * 1.18;
         ctx.save();
         ctx.beginPath();
         ctx.arc(cx, oy, drawDia * 0.485, 0, Math.PI * 2);
         ctx.clip();
-        ctx.fillStyle = 'rgba(4, 7, 18, 0.46)';
+        ctx.fillStyle = `rgba(4, 7, 18, ${(0.58 * choreo.c2).toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(cx + (ph - 0.5) * drawDia * 0.9, oy, drawDia * 0.52, 0, Math.PI * 2);
+        ctx.arc(cx + sweep * drawDia * 0.92, oy, drawDia * 0.52, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
