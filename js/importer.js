@@ -6,11 +6,11 @@
 // - Clean 3-tab verification screen applying true ORBITA durations automatically
 // ============================================================================
 
-import { DEFAULT_ASTRE_POOL } from './celestial.js?v=14.0';
-import { DEFAULT_ORBITS, getPresetDay, getSimulatedImportData, resolveOrbitaDuration } from './scheduleData.js?v=14.0';
-import { formatTime, parseTimeStr } from './engine.js?v=14.0';
-import { preprocessAndSplitSheet, parsePlanetariumOcr, parsePpOcrBoxes } from './sheetOcr.js?v=14.0';
-import { runPpOcrOnFile } from './ppOcr.js?v=14.0';
+import { DEFAULT_ASTRE_POOL } from './celestial.js?v=15.0';
+import { DEFAULT_ORBITS, getPresetDay, getSimulatedImportData, resolveOrbitaDuration } from './scheduleData.js?v=15.0';
+import { formatTime, parseTimeStr } from './engine.js?v=15.0';
+import { preprocessAndSplitSheet, parsePlanetariumOcr, parsePpOcrBoxes } from './sheetOcr.js?v=15.0';
+import { runPpOcrOnFile } from './ppOcr.js?v=15.0';
 
 const VISION_KEY_STORAGE = 'astrolabe_gemini_vision_key';
 

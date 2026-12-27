@@ -10,8 +10,8 @@
 // - Web Audio `GainNode` mixer routing for true iOS Safari volume & smooth fades
 // ============================================================================
 
-import { MEDITATIONS, getPlanetImageUrl } from './celestial.js?v=14.0';
-import { createMeditationStage } from './meditationStage.js?v=14.0';
+import { MEDITATIONS, getPlanetImageUrl } from './celestial.js?v=15.0';
+import { createMeditationStage } from './meditationStage.js?v=15.0';
 
 const RHYTHMS = {
   '5-5': {
@@ -537,6 +537,11 @@ export function createMeditationController({ modalRoot, onClose }) {
     return { name: 'Inspirez', left: 5, progress: 0.5 };
   }
 
+  // Pre-allocated frame telemetry object (ZERO per-frame GC allocations at 120Hz!)
+  const frameTelemetry = { breath: 0.5, audioProgress: 0 };
+  let silentStepStartMs = performance.now();
+  let lastChoreoKey = '';
+
   // Called once per frame inside the SINGLE stage rAF loop (zero extra rAF, zero querySelector!)
   function handleStageFrame(nowMs) {
     const b = getContinuousBreath(nowMs);
@@ -551,7 +556,25 @@ export function createMeditationController({ modalRoot, onClose }) {
     if (breathSec && breathSec.textContent !== secTxt) breathSec.textContent = secTxt;
     if (cmdBreathPhase && cmdBreathPhase.textContent !== upName) cmdBreathPhase.textContent = upName;
     if (cmdBreathSec && cmdBreathSec.textContent !== secTxt) cmdBreathSec.textContent = secTxt;
-    return b.progress;
+
+    // Live audio-clock choreography: Tova's recorded audio drives every visual cue!
+    const key = `${astreId}:${stepIdx}`;
+    if (key !== lastChoreoKey) {
+      lastChoreoKey = key;
+      silentStepStartMs = nowMs;
+    }
+    const activeAudio = customAudio || studioAudio;
+    let prog = 0;
+    if (activeAudio && Number.isFinite(activeAudio.duration) && activeAudio.duration > 0 && (voiceOn || activeAudio.currentTime > 0)) {
+      prog = Math.max(0, Math.min(1, (activeAudio.currentTime || 0) / activeAudio.duration));
+    } else {
+      // Gentle 34-second silent cinema arc when Voice is OFF so silent contemplation still breathes & evolves!
+      const elapsedSec = Math.max(0, (nowMs - silentStepStartMs) * 0.001);
+      prog = Math.min(1, elapsedSec / 34.0);
+    }
+    frameTelemetry.breath = b.progress;
+    frameTelemetry.audioProgress = prog;
+    return frameTelemetry;
   }
 
   function measureAndSyncSky() {
@@ -658,8 +681,11 @@ export function createMeditationController({ modalRoot, onClose }) {
     const prevPlanetScroll = modalRoot.querySelector('.med-v11-planets')?.scrollLeft || 0;
 
     if (!modalRoot.querySelector('#med-cosmos-bg')) {
-      modalRoot.innerHTML = `<canvas id="med-cosmos-bg" class="med-cosmos-bg"></canvas><div id="med-ui-layer" class="med-ui-layer"></div>`;
-      stage = createMeditationStage(modalRoot.querySelector('#med-cosmos-bg'), { onFrame: handleStageFrame });
+      modalRoot.innerHTML = `<canvas id="med-shader-bg" class="med-shader-bg"></canvas><canvas id="med-cosmos-bg" class="med-cosmos-bg"></canvas><div id="med-ui-layer" class="med-ui-layer"></div>`;
+      stage = createMeditationStage(modalRoot.querySelector('#med-cosmos-bg'), {
+        shaderCanvas: modalRoot.querySelector('#med-shader-bg'),
+        onFrame: handleStageFrame
+      });
     }
 
     const uiLayer = modalRoot.querySelector('#med-ui-layer');
