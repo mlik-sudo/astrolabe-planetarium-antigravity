@@ -1,5 +1,5 @@
 // ============================================================================
-// MEDITATION WEBGL ATMOSPHERIC SHADER ENGINE (V15.3 — LOT 1 CERTIFIED EDITION)
+// MEDITATION WEBGL ATMOSPHERIC SHADER ENGINE (V15.5 — LOTS 1 & 2 CERTIFIED EDITION)
 // - Zero-dependency pure WebGL1/2 procedural GLSL fragment shader (0 KB libs!)
 // - Driven in real time by Tova's recorded audio clock (`u_prog` in 0..1)
 //   + live breathing wave (`u_breath` in 0..1) + true planet center (`u_center`)
@@ -250,12 +250,14 @@ vec3 renderEarthAurora(vec2 uv, vec2 asp, vec2 pCent, float rNorm) {
 
 // ============================================================================
 // MODE 4: SOLEIL STEP 4 — LIVE TOTAL SOLAR ECLIPSE & PEARLESCENT CORONA
+// Driven by exact Tova cues: u_cues.x (totality 0.08..0.44), u_cues.y (serene 0.40..0.78)
 // ============================================================================
 vec3 renderSolarEclipse(vec2 uv, vec2 asp, vec2 pCent, float rNorm) {
-  float eclipse = smoothWin(0.18, 0.58, u_prog);
+  float eclipse = u_cues.x;
+  float serene = u_cues.y;
   vec3 base = renderCosmicBase(uv, asp, pCent);
-  // Warm golden ambience dims smoothly into deep indigo twilight during totality
-  vec3 col = mix(base + vec3(0.12, 0.06, 0.01), base * vec3(0.55, 0.68, 1.15), eclipse);
+  // Warm golden ambience dims smoothly into deep indigo totality twilight
+  vec3 col = mix(base + vec3(0.12, 0.06, 0.01), base * vec3(0.50, 0.64, 1.18), eclipse);
 
   vec2 d = (uv - pCent) * asp;
   float r = length(d);
@@ -264,32 +266,40 @@ vec3 renderSolarEclipse(vec2 uv, vec2 asp, vec2 pCent, float rNorm) {
   // Radial pearlescent coronal streamers unfurling as totality arrives!
   float rays1 = fbm(vec2(cos(ang) * 2.4 + u_time * 0.06, sin(ang) * 2.4 - u_time * 0.05));
   float rays2 = 0.5 + 0.5 * cos(ang * 5.0 + rays1 * 3.5);
-  float coronaFalloff = exp(-max(0.0, r - rNorm * 0.92) * (5.2 - 0.8 * u_breath));
+  float coronaFalloff = exp(-max(0.0, r - rNorm * 0.92) * (5.2 - 0.85 * u_breath - 0.45 * serene));
   float innerRim = exp(-abs(r - rNorm * 0.98) * 52.0);
+  // Delicate fleeting diamond-ring sparkle right at 2nd contact (periodic C-infinity angle, zero seam!)
+  float dRingAng = abs(sin((ang - 0.65) * 0.5)) * 2.0;
+  float diamond = exp(-dRingAng * 7.5) * exp(-abs(r - rNorm * 0.99) * 38.0)
+                * smoothstep(0.72, 0.98, eclipse) * (1.0 - smoothstep(0.28, 0.72, serene) * 0.85);
 
-  vec3 coronaCol = mix(vec3(1.0, 0.78, 0.36), vec3(0.95, 0.97, 1.0), eclipse * 0.75);
-  col += coronaCol * coronaFalloff * (0.28 + 0.52 * rays1 * rays2) * (0.30 + 0.70 * eclipse);
-  col += vec3(1.0, 0.95, 0.84) * innerRim * (0.22 + 0.85 * eclipse) * (0.85 + 0.25 * u_breath);
+  vec3 coronaCol = mix(vec3(1.0, 0.78, 0.36), vec3(0.94, 0.97, 1.0), eclipse * 0.78);
+  col += coronaCol * coronaFalloff * (0.28 + 0.54 * rays1 * rays2) * (0.26 + 0.74 * eclipse) * (0.92 + 0.16 * serene);
+  col += vec3(1.0, 0.96, 0.86) * innerRim * (0.20 + 0.86 * eclipse) * (0.85 + 0.24 * u_breath);
+  col += vec3(1.0, 0.98, 0.92) * diamond * 0.75;
   return col;
 }
 
 // ============================================================================
 // MODE 5: MERCURE STEP 2 — LIVE DAY / NIGHT TERMINATOR EQUILIBRIUM RIBBON
+// Driven by exact Tova cues: u_cues.x (extremes), u_cues.y (twilight band), u_cues.z (lucidity)
 // ============================================================================
 vec3 renderMercuryTerminator(vec2 uv, vec2 asp, vec2 pCent) {
   vec3 col = renderCosmicBase(uv, asp, pCent);
-  float balance = smoothWin(0.15, 0.68, u_prog);
+  float extremes = 0.35 + 0.65 * u_cues.x;
+  float ribbonOn = u_cues.y;
+  float lucid = u_cues.z;
 
   // Scorching amber-copper on left, frozen indigo on right, serene silver-twilight band in middle
   float xRel = (uv.x - pCent.x) * asp.x;
   float hotSide  = 1.0 - smoothstep(-0.55, 0.08, xRel);
   float coldSide = smoothstep(-0.08, 0.55, xRel);
-  float termBand = exp(-abs(xRel) * 9.5);
+  float termBand = exp(-abs(xRel) * mix(10.5, 7.2, lucid));
   float wisp = fbm(vec2(uv.x * 3.0, uv.y * 4.5 + u_time * 0.05));
 
-  col += vec3(0.56, 0.24, 0.08) * hotSide * (0.22 + 0.10 * wisp) * (1.0 - balance * 0.25);
-  col += vec3(0.07, 0.14, 0.36) * coldSide * (0.26 + 0.10 * wisp);
-  col += vec3(0.76, 0.82, 0.95) * termBand * (0.10 + 0.24 * balance) * (0.85 + 0.25 * u_breath);
+  col += vec3(0.58, 0.24, 0.08) * hotSide * (0.22 + 0.10 * wisp) * extremes * (1.0 - lucid * 0.36);
+  col += vec3(0.07, 0.15, 0.38) * coldSide * (0.25 + 0.10 * wisp) * extremes * (1.0 - lucid * 0.24);
+  col += vec3(0.78, 0.85, 0.98) * termBand * (0.08 + 0.24 * ribbonOn + 0.10 * lucid) * (0.86 + 0.22 * u_breath);
   return col;
 }
 
@@ -317,22 +327,27 @@ vec3 renderNeptuneAbyss(vec2 uv, vec2 asp, vec2 pCent) {
 
 // ============================================================================
 // MODE 7: VÉNUS STEP 2 — GOLDEN PEARLESCENT CLOUD-DECK ASCENT
+// Driven by exact Tova cues: u_cues.x (deck), u_cues.y (sunlit pearl), u_cues.z (ascent)
 // ============================================================================
 vec3 renderVenusClouds(vec2 uv, vec2 asp, vec2 pCent) {
   vec3 col = renderCosmicBase(uv, asp, pCent);
-  float rise = smoothWin(0.12, 0.70, u_prog);
+  float deckOn = 0.25 + 0.75 * u_cues.x;
+  float pearl  = u_cues.y;
+  float ascent = u_cues.z;
 
-  // Soft swirling golden-champagne cloud deck below the horizon
-  float deckY = pCent.y - 0.18 - rise * 0.06;
+  // Soft swirling golden-champagne cloud deck smoothly descending below as we rise to 50 km
+  float deckY = pCent.y - 0.15 - ascent * 0.09;
   float below = 1.0 - smoothstep(deckY - 0.12, deckY + 0.28, uv.y);
   float c1 = fbm(vec2(uv.x * 3.0 + u_time * 0.03, uv.y * 4.5));
   float c2 = fbm(vec2(uv.x * 5.2 - u_time * 0.02, uv.y * 6.0 + 3.1));
-  vec3 goldCloud = mix(vec3(0.48, 0.31, 0.16), vec3(0.92, 0.76, 0.48), c1 * 0.7 + c2 * 0.3);
-  col = mix(col, goldCloud * 0.65, below * (0.28 + 0.32 * rise));
+  vec3 deepGold = vec3(0.46, 0.29, 0.15);
+  vec3 pearlGold = mix(vec3(0.86, 0.68, 0.42), vec3(0.98, 0.88, 0.66), pearl);
+  vec3 goldCloud = mix(deepGold, pearlGold, c1 * 0.68 + c2 * 0.32);
+  col = mix(col, goldCloud * (0.62 + 0.14 * pearl), below * (0.26 + 0.34 * deckOn));
 
-  // Warm radiant golden horizon mist above the clouds
-  float mist = exp(-abs(uv.y - (deckY + 0.10)) * 7.5);
-  col += vec3(0.96, 0.78, 0.46) * mist * (0.12 + 0.18 * rise) * (0.88 + 0.20 * u_breath);
+  // Warm radiant golden horizon mist above the pearlescent cloud deck
+  float mist = exp(-abs(uv.y - (deckY + 0.10)) * 7.2);
+  col += vec3(0.98, 0.82, 0.50) * mist * (0.12 + 0.14 * pearl + 0.12 * ascent) * (0.88 + 0.20 * u_breath);
   return col;
 }
 
@@ -447,6 +462,97 @@ vec3 renderMoonEarthrise(vec2 uv, vec2 asp, vec2 pCent) {
   return col;
 }
 
+// ============================================================================
+// MODE 12: SOLEIL STEP 2 — THE PATIENT PHOTON (CORE CONVECTION -> FREE BEAM)
+// Low GPU cost: only 1 extra FBM call; monotonic photon drift via u_cues.w!
+// ============================================================================
+vec3 renderPhotonJourney(vec2 uv, vec2 asp, vec2 pCent, float rNorm) {
+  vec3 col = renderCosmicBase(uv, asp, pCent);
+  float coreAscent = u_cues.x;
+  float beamFree = u_cues.y;
+  float calm = u_cues.z;
+  float pClock = (u_cues.w > 0.0001) ? u_cues.w : (u_time * 0.08);
+
+  vec2 d = (uv - pCent) * asp;
+  float r = length(d);
+
+  // Warm golden convective shimmer inside & just around the solar photosphere
+  float conv = fbm(d * 5.2 - vec2(pClock * 0.55, pClock * 0.35));
+  float coreGlow = exp(-r * (3.6 - 0.45 * u_breath)) * (0.14 + 0.22 * coreAscent) * (0.75 + 0.45 * conv);
+  col += vec3(1.0, 0.76, 0.30) * coreGlow;
+
+  // Silky unbroken starlight beam gliding peacefully toward the right once the photon escapes
+  vec2 dir = normalize(vec2(0.86, 0.32));
+  float along = dot(d, dir);
+  float perp = abs(d.x * dir.y - d.y * dir.x);
+  float beamStart = smoothstep(rNorm * 0.55, rNorm * 1.15, along);
+  float beamEnd = 1.0 - smoothstep(0.55, 1.35, along);
+  float beamCore = exp(-perp * (22.0 - 5.0 * calm)) * beamStart * beamEnd;
+  float beamHalo = exp(-perp * 7.0) * beamStart * beamEnd;
+  col += vec3(1.0, 0.92, 0.68) * beamCore * beamFree * (0.30 + 0.14 * u_breath);
+  col += vec3(0.96, 0.74, 0.36) * beamHalo * beamFree * (0.12 + 0.08 * calm);
+  return col;
+}
+
+// ============================================================================
+// MODE 13: MERCURE STEP 1 — DAWN / DUSK THRESHOLD HORIZON ("LE SEUIL DU JOUR")
+// Low GPU cost: only 1 extra FBM call; crisp luminous threshold between two moments
+// ============================================================================
+vec3 renderMercuryThreshold(vec2 uv, vec2 asp, vec2 pCent) {
+  vec3 col = renderCosmicBase(uv, asp, pCent) * 0.78;
+  float threshOn = 0.25 + 0.75 * u_cues.x;
+  float silver   = u_cues.y;
+  float serene   = u_cues.z;
+
+  float horizY = clamp(pCent.y - 0.13, 0.22, 0.46);
+  float dy = uv.y - horizY;
+  float wisp = fbm(vec2(uv.x * 3.6 + u_time * 0.025, dy * 6.0));
+
+  // Left: calm receding dusk-indigo; Right: rising warm amber-gold dawn
+  float xMix = smoothstep(0.15, 0.85, uv.x);
+  vec3 duskHue = vec3(0.14, 0.20, 0.44);
+  vec3 dawnHue = vec3(0.82, 0.54, 0.24);
+  vec3 horizCol = mix(duskHue, dawnHue, xMix);
+
+  float band = exp(-abs(dy) * mix(16.0, 10.5, serene));
+  float razorLine = exp(-abs(dy) * 95.0);
+  col += horizCol * band * (0.28 + 0.22 * wisp) * threshOn * (0.88 + 0.18 * u_breath);
+  // Alchemical quicksilver shimmer along the exact threshold seam
+  col += vec3(0.84, 0.90, 0.99) * razorLine * (0.16 + 0.36 * silver) * (0.85 + 0.25 * u_breath);
+  // Quiet obsidian horizon floor below the threshold
+  float below = 1.0 - smoothstep(-0.015, 0.008, dy);
+  col = mix(col, vec3(0.014, 0.018, 0.036), below * 0.58 * threshOn);
+  return col;
+}
+
+// ============================================================================
+// MODE 14: VÉNUS STEP 4 — EFFORTLESS PEARLESCENT ALBEDO RADIANCE (76% REFLECTION)
+// Low GPU cost: only 1 extra FBM call; velvety golden sunlight -> serene glow
+// ============================================================================
+vec3 renderVenusAlbedo(vec2 uv, vec2 asp, vec2 pCent) {
+  vec3 col = renderCosmicBase(uv, asp, pCent);
+  float sunTouch = u_cues.x;
+  float radiate  = u_cues.y;
+
+  vec2 d = (uv - pCent) * asp;
+  float r = length(d);
+
+  // Soft diagonal sunlit ray from upper-left kissing Venus's bright cloud canopy
+  vec2 rayDir = normalize(vec2(-0.78, 0.62));
+  float along = dot(d, rayDir);
+  float perp = abs(d.x * rayDir.y - d.y * rayDir.x);
+  float sunRay = exp(-perp * 4.8) * smoothstep(-0.18, 0.25, along) * sunTouch;
+  col += vec3(1.0, 0.88, 0.64) * sunRay * 0.22;
+
+  // Effortless velvety pearlescent reflection blooming radially with breath
+  float silk = fbm(d * 2.8 + vec2(u_time * 0.02, -u_time * 0.015));
+  float coreGlow = exp(-r * (2.5 - 0.35 * u_breath));
+  float wideGlow = exp(-r * 1.25);
+  col += vec3(1.0, 0.91, 0.72) * coreGlow * (0.10 + 0.28 * radiate) * (0.82 + 0.28 * silk) * (0.88 + 0.20 * u_breath);
+  col += vec3(0.92, 0.74, 0.46) * wideGlow * (0.04 + 0.14 * radiate);
+  return col;
+}
+
 void main() {
   vec2 uv = v_uv;
   float minDim = min(u_res.x, u_res.y);
@@ -475,6 +581,12 @@ void main() {
     col = renderMoonTides(uv, asp, u_center);
   } else if (u_mode > 10.5 && u_mode < 11.5) {
     col = renderMoonEarthrise(uv, asp, u_center);
+  } else if (u_mode > 11.5 && u_mode < 12.5) {
+    col = renderPhotonJourney(uv, asp, u_center, u_radius);
+  } else if (u_mode > 12.5 && u_mode < 13.5) {
+    col = renderMercuryThreshold(uv, asp, u_center);
+  } else if (u_mode > 13.5 && u_mode < 14.5) {
+    col = renderVenusAlbedo(uv, asp, u_center);
   } else {
     col = renderCosmicBase(uv, asp, u_center);
   }
