@@ -10,7 +10,7 @@
 // - Single unified rAF driving both canvas + optional HUD breath callback (zero allocs)
 // ============================================================================
 
-import { getPlanetImageUrl } from './celestial.js?v=13.7';
+import { getPlanetImageUrl } from './celestial.js?v=14.0';
 
 const PLANET_PALETTES = {
   mars: { nebulaA: [190, 88, 52], nebulaB: [42, 26, 62], halo: [232, 122, 78] },

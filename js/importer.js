@@ -6,10 +6,11 @@
 // - Clean 3-tab verification screen applying true ORBITA durations automatically
 // ============================================================================
 
-import { DEFAULT_ASTRE_POOL } from './celestial.js?v=13.7';
-import { DEFAULT_ORBITS, getPresetDay, getSimulatedImportData, resolveOrbitaDuration } from './scheduleData.js?v=13.7';
-import { formatTime, parseTimeStr } from './engine.js?v=13.7';
-import { preprocessAndSplitSheet, parsePlanetariumOcr } from './sheetOcr.js?v=13.7';
+import { DEFAULT_ASTRE_POOL } from './celestial.js?v=14.0';
+import { DEFAULT_ORBITS, getPresetDay, getSimulatedImportData, resolveOrbitaDuration } from './scheduleData.js?v=14.0';
+import { formatTime, parseTimeStr } from './engine.js?v=14.0';
+import { preprocessAndSplitSheet, parsePlanetariumOcr, parsePpOcrBoxes } from './sheetOcr.js?v=14.0';
+import { runPpOcrOnFile } from './ppOcr.js?v=14.0';
 
 const VISION_KEY_STORAGE = 'astrolabe_gemini_vision_key';
 
@@ -249,16 +250,56 @@ export function createImporterController({ modalBody, currentDay, onLoadImported
 
   async function runLocalOcrOnPhoto(file) {
     step = 'scanning';
-    scanStatus = 'Détection de la feuille et effacement des ombres (3 colonnes)…';
+    scanStatus = 'Démarrage de l’IA locale PP-OCRv5 (sur votre appareil, sans clé API)…';
     render();
     const setStatus = (txt) => {
       scanStatus = txt;
       const hintEl = modalBody.querySelector('.scan-stage .atelier-hint');
       if (hintEl) hintEl.textContent = txt;
     };
+
+    const finishWithParsed = (parsed, engineTag) => {
+      const base = getPresetDay('jour_17h');
+      const payload = {
+        dateLabel: parsed.dateLabel,
+        hasEvening: parsed.hasEvening,
+        staff: parsed.staff,
+        shows: {
+          voie_lactee: parsed.shows.voie_lactee.length ? parsed.shows.voie_lactee : base.shows.voie_lactee,
+          chaos: parsed.shows.chaos.length ? parsed.shows.chaos : base.shows.chaos
+        }
+      };
+      draft = normalizeImportedPayload(payload);
+      step = 'verify';
+      verifyTab = 'staff';
+      const lunchCnt = draft.staff.filter((p) => p.lunchStart != null).length;
+      notice =
+        parsed.stats.staffCount > 0 || parsed.stats.vlCount > 0 || parsed.stats.chaosCount > 0
+          ? `✓ ${engineTag} : ${parsed.stats.staffCount} préposé(s) (${lunchCnt} dîners) · ${parsed.stats.vlCount} Voie lactée · ${parsed.stats.chaosCount} Chaos extraits ! Vérifiez puis cliquez « Charger cette journée ».`
+          : 'Feuille peu contrastée : complétez rapidement les prénoms à côté de votre photo, ou activez Vision IA.';
+      render();
+    };
+
+    // PRIMARY ENGINE: On-Device PP-OCRv5 Latin (PaddleOCR ONNX via WASM — 100% open-source & local!)
+    try {
+      const ppRes = await runPpOcrOnFile(file, setStatus);
+      if (ppRes.boxes && ppRes.boxes.length >= 12) {
+        setStatus('Structuration des données en informations (postes, dîners, théâtres)…');
+        const parsed = parsePpOcrBoxes(ppRes.boxes, ppRes.width, ppRes.height);
+        if (parsed.stats.staffCount > 0 || parsed.stats.vlCount > 0 || parsed.stats.chaosCount > 0) {
+          finishWithParsed(parsed, 'IA locale PP-OCR');
+          return;
+        }
+      }
+    } catch (ppErr) {
+      console.warn('PP-OCR fallback to Tesseract:', ppErr);
+      setStatus('Bascule sur le lecteur OCR de secours (Tesseract)…');
+    }
+
+    // FALLBACK ENGINE: 3-column Tesseract.js (if offline before 1st PP-OCR model cache)
     try {
       const crops = await preprocessAndSplitSheet(file);
-      setStatus('Chargement du moteur OCR français dans le navigateur…');
+      setStatus('Chargement du moteur OCR de secours…');
       if (!window.Tesseract) {
         await new Promise((resolve, reject) => {
           const s = document.createElement('script');
@@ -290,26 +331,7 @@ export function createImporterController({ modalBody, currentDay, onLoadImported
           col3Width: crops.col3Canvas.width,
           col3Height: crops.col3Canvas.height
         });
-
-        // If the 3-column sheet returned useful data, load it into Verify right beside the photo!
-        const base = getPresetDay('jour_17h');
-        const payload = {
-          dateLabel: parsed.dateLabel,
-          hasEvening: parsed.hasEvening,
-          staff: parsed.staff,
-          shows: {
-            voie_lactee: parsed.shows.voie_lactee.length ? parsed.shows.voie_lactee : base.shows.voie_lactee,
-            chaos: parsed.shows.chaos.length ? parsed.shows.chaos : base.shows.chaos
-          }
-        };
-        draft = normalizeImportedPayload(payload);
-        step = 'verify';
-        verifyTab = 'staff';
-        notice =
-          parsed.stats.staffCount > 0 || parsed.stats.vlCount > 0 || parsed.stats.chaosCount > 0
-            ? `✓ OCR local pleine résolution : ${parsed.stats.staffCount} préposé(s) · ${parsed.stats.vlCount} Voie lactée · ${parsed.stats.chaosCount} Chaos. Corrigez un prénom si besoin à côté de la photo (ou activez la clé Vision IA gratuite pour 100 % d’exactitude sans correction).`
-            : 'Feuille peu contrastée : complétez les prénoms à côté de votre photo, ou activez Vision IA (gratuit) pour une lecture parfaite.';
-        render();
+        finishWithParsed(parsed, 'OCR de secours');
       } finally {
         await worker.terminate().catch(() => {});
       }
@@ -372,8 +394,8 @@ export function createImporterController({ modalBody, currentDay, onLoadImported
           ? `<div class="import-single">
               <div class="vision-status-bar">
                 <div>
-                  <strong>${savedKey ? '✓ Vision IA Gemini directe active' : '✓ Lecture photo 3 colonnes automatique (sans clé API)'}</strong>
-                  <small>${savedKey ? 'Votre photo est analysée par Gemini 2.5 Flash en ~4 s.' : 'Dès la photo prise, l’app extrait automatiquement les noms, théâtres, postes et dîners. Option : clé Vision IA gratuite pour les photos sombres ou manuscrites.'}</small>
+                  <strong>${savedKey ? '✓ Vision IA Gemini directe active' : '✓ IA locale PP-OCRv5 intégrée (sans clé API · hors-ligne)'}</strong>
+                  <small>${savedKey ? 'Votre photo est analysée par Gemini 2.5 Flash en ~4 s.' : 'PP-OCR lit chaque cellule directement sur votre iPhone, puis nos règles rangent noms, postes, dîners, volants et spectacles automatiquement.'}</small>
                 </div>
                 <button class="btn-xs" id="imp-toggle-key">⚙️ ${savedKey ? 'Clé Vision' : 'Vision IA (option)'}</button>
               </div>

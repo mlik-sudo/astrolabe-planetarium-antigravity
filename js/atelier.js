@@ -71,6 +71,22 @@ export function renderAtelier(container, ctx) {
           ? 'Mode soirée actif : les orbites du soir apparaissent et chaque préposé peut faire Jour seul, Soir seul ou Jour + Soir.'
           : 'Fermeture à 17 h : aucune équipe du soir — les orbites du soir sont masquées automatiquement.'}
       </p>
+      ${day.hasEvening && day.staff.length > 0
+        ? (() => {
+            const activeStaff = day.staff.filter((p) => p.active);
+            const endDay = activeStaff.filter((p) => p.shift === 'day').map((p) => p.name);
+            const stayBoth = activeStaff.filter((p) => p.shift === 'double').map((p) => p.name);
+            const arriveEve = activeStaff.filter((p) => p.shift === 'evening').map((p) => p.name);
+            return `
+              <div class="eve-handoff-box">
+                <strong>Relève du soir · vers ${formatTime(day.eveCutoffMin || 1020)}</strong>
+                ${endDay.length ? `<div><span>Terminent :</span> ${esc(endDay.join(', '))}</div>` : ''}
+                ${stayBoth.length ? `<div><span>Continuent (Jour + Soir) :</span> <b>${esc(stayBoth.join(', '))}</b></div>` : ''}
+                ${arriveEve.length ? `<div><span>Arrivent :</span> ${esc(arriveEve.join(', '))}</div>` : ''}
+              </div>
+            `;
+          })()
+        : ''}
     </div>
 
     <div class="atelier-section">
@@ -90,7 +106,22 @@ export function renderAtelier(container, ctx) {
         ${editableOrbits
           .map((orb) => {
             const members = day.staff.filter((p) => p.orbitId === orb.id);
-            const isHiddenAuto = members.length === 0;
+            const alsoHereNames = [];
+            if (day.hasEvening && (orb.id === 'vl_eve' || orb.id === 'chaos_eve')) {
+              const thKey = orb.id === 'vl_eve' ? 'voie_lactee' : 'chaos';
+              const memberIds = new Set(members.map((m) => m.id));
+              const eveShows = (day.shows?.[thKey] || []).filter((s) => s.time >= (day.eveCutoffMin || 1020));
+              const extraIds = new Set();
+              eveShows.forEach((s) => {
+                if (s.assignedInsideId && !memberIds.has(s.assignedInsideId)) extraIds.add(s.assignedInsideId);
+              });
+              day.staff.forEach((p) => {
+                if (p.active && !memberIds.has(p.id) && (extraIds.has(p.id) || (p.shift === 'double' && p.orbitId === (orb.id === 'vl_eve' ? 'vl_day' : 'chaos_day')))) {
+                  alsoHereNames.push(p.name);
+                }
+              });
+            }
+            const isHiddenAuto = members.length === 0 && alsoHereNames.length === 0;
             return `
               <div class="orbit-card ${isHiddenAuto ? 'is-empty' : ''}">
                 <div class="orbit-card-head">
@@ -165,6 +196,9 @@ export function renderAtelier(container, ctx) {
                         })
                         .join('')}
                     </div>`
+                  : ''}
+                ${alsoHereNames.length > 0
+                  ? `<div class="also-here-note">Aussi ici (soir) : <strong>${esc(alsoHereNames.join(', '))}</strong></div>`
                   : ''}
               </div>
             `;

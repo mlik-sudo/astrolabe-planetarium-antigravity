@@ -11,7 +11,7 @@
 //      lunch extraction, per-show inside assignment, and volant coverage linking.
 // ============================================================================
 
-import { resolveOrbitaDuration } from './scheduleData.js?v=13.7';
+import { resolveOrbitaDuration } from './scheduleData.js?v=14.0';
 
 const SHOW_CATALOG = {
   voie_lactee: [
@@ -906,6 +906,318 @@ export function parsePlanetariumOcr({ dateText = '', col1Text = '', col2Text = '
   });
 
   // Auto-detect Volant coverage: if a volant appears as assignedName on a show during a theatre staff member's lunch
+  const staffArr = Array.from(staffByName.values());
+  const volantNames = new Set(staffArr.filter((p) => p.orbitId === 'volants').map((p) => p.name));
+  [...vlShows, ...chShows].forEach((show) => {
+    if (!show.assignedName || !volantNames.has(show.assignedName)) return;
+    const target = staffArr.find(
+      (p) =>
+        (p.orbitId === 'vl_day' || p.orbitId === 'chaos_day') &&
+        p.lunchStart != null &&
+        p.lunchEnd != null &&
+        show.time >= p.lunchStart &&
+        show.time < p.lunchEnd
+    );
+    if (target && !target.coveredByName) target.coveredByName = show.assignedName;
+  });
+
+  return {
+    dateLabel: parseDateLabel(dateText),
+    hasEvening,
+    staff: staffArr,
+    shows: {
+      voie_lactee: vlShows,
+      chaos: chShows
+    },
+    stats: {
+      staffCount: staffArr.length,
+      vlCount: vlShows.length,
+      chaosCount: chShows.length
+    }
+  };
+}
+
+// ============================================================================
+// 3. SPATIAL PP-OCR BOX PARSER (ON-DEVICE AI BOXES + CLASSICAL RULES)
+// Takes exact (text, x0, y0, x1, y1, xc, yc) detections from PP-OCRv5 Latin,
+// anchors the 3 columns directly on "VOIE LACTÉE" / "CHAOS" / "DÎNERS",
+// and applies exact Planétarium structural rules!
+// ============================================================================
+
+function parseShowColumnBoxes(boxes, theater) {
+  const sorted = [...boxes].sort((a, b) => a.yc - b.yc || a.x0 - b.x0);
+  // Stop Voie lactée column at the black footer box ("IMPORTANT DE RESPECTER...")
+  const filtered = [];
+  for (const b of sorted) {
+    if (theater === 'voie_lactee' && /important|respecter|bonne\s+journ/i.test(b.text)) break;
+    filtered.push(b);
+  }
+  if (!filtered.length) return [];
+
+  // Identify every time anchor box (9H30, 10H15, 17H45, etc.)
+  const timeBoxes = [];
+  const otherBoxes = [];
+  for (const b of filtered) {
+    const t = parseTimeToken(b.text);
+    // Pure time cell (short string, e.g. "9H30", "14H00", "20H45")
+    if (t != null && b.text.replace(/\s+/g, '').length <= 7) {
+      timeBoxes.push({ ...b, time: Math.round(t / 5) * 5 });
+    } else {
+      otherBoxes.push(b);
+    }
+  }
+  if (!timeBoxes.length) {
+    // Fallback to text parser if time tokens were merged with titles
+    return parseShowColumn(filtered.map((b) => b.text).join('\n'), theater);
+  }
+
+  timeBoxes.sort((a, b) => a.yc - b.yc);
+  // Repair any dropped leading digit on evening rows (e.g. 18H30 -> 8H30)
+  const cadence = theater === 'voie_lactee' ? 60 : 45;
+  for (let i = 0; i < timeBoxes.length; i++) {
+    const prev = timeBoxes[i - 1];
+    if (prev && prev.time >= 960 && timeBoxes[i].time < 660) timeBoxes[i].time += 600;
+    if (prev && timeBoxes[i].time <= prev.time) timeBoxes[i].time = prev.time + cadence;
+  }
+
+  // Compute median vertical spacing between consecutive show rows
+  const gaps = [];
+  for (let i = 1; i < timeBoxes.length; i++) {
+    const dy = timeBoxes[i].yc - timeBoxes[i - 1].yc;
+    if (dy > 5) gaps.push(dy);
+  }
+  gaps.sort((a, b) => a - b);
+  const rowPitch = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 36;
+
+  // Assign each non-time box to its closest show row by Y!
+  // On the Planétarium sheet, each show row has:
+  //   - title line(s) slightly ABOVE/LEVEL with the time box (`yc - time.yc` in [-0.55*pitch, +0.15*pitch])
+  //   - assigned préposé name slightly BELOW the time box (`yc - time.yc` in [+0.05*pitch, +0.52*pitch])
+  const rowMap = timeBoxes.map((tb) => ({ time: tb.time, yc: tb.yc, items: [] }));
+
+  for (const ob of otherBoxes) {
+    let bestRow = null;
+    let bestDist = Infinity;
+    for (const r of rowMap) {
+      const d = Math.abs(ob.yc - r.yc);
+      if (d < bestDist && d <= rowPitch * 0.62) {
+        bestDist = d;
+        bestRow = r;
+      }
+    }
+    if (bestRow) bestRow.items.push(ob);
+  }
+
+  const shows = [];
+  for (const r of rowMap) {
+    r.items.sort((a, b) => a.yc - b.yc || a.x0 - b.x0);
+    const joined = r.items.map((x) => x.text).join(' ');
+    const matched = matchShowTitle(joined, theater);
+    const title = matched
+      ? matched.title
+      : theater === 'voie_lactee'
+        ? 'De la Terre aux étoiles'
+        : 'Spectacle Chaos';
+    const lang = matched ? matched.lang : /\(EN\)/i.test(joined) ? 'EN' : 'FR';
+    const grMatch = joined.match(/\((\d{1,3})\)/);
+    const groupSize = grMatch ? Number(grMatch[1]) : 0;
+
+    // The person's name is ALWAYS the bottom-most non-title box in the show cell (below the time center!)
+    let assignedName = null;
+    for (let k = r.items.length - 1; k >= 0; k--) {
+      const it = r.items[k];
+      if (matchShowTitle(it.text, theater)) continue;
+      if (/^\((?:FR|EN|\d+)\)$/i.test(it.text.trim())) continue;
+      const cand = extractCandidateName(it.text);
+      if (cand) {
+        assignedName = cand;
+        break;
+      }
+    }
+
+    shows.push({
+      time: r.time,
+      title,
+      lang,
+      groupSize,
+      duration: matched ? matched.duration : resolveOrbitaDuration(title, theater),
+      assignedName
+    });
+  }
+
+  const byTime = new Map();
+  shows.forEach((s) => {
+    if (!byTime.has(s.time) || (!byTime.get(s.time).assignedName && s.assignedName)) byTime.set(s.time, s);
+  });
+  return Array.from(byTime.values()).sort((a, b) => a.time - b.time);
+}
+
+export function parsePpOcrBoxes(boxes, imgW = 1000, imgH = 1400) {
+  const cleanBoxes = (boxes || []).filter((b) => b && b.text && b.text.trim());
+  if (!cleanBoxes.length) {
+    return parsePlanetariumOcr({ dateText: '', col1Text: '', col2Text: '', col3Text: '' });
+  }
+
+  // 1. Anchor directly on the 3 official black column banners detected by PP-OCR!
+  const upperBoxes = cleanBoxes.filter((b) => b.yc < imgH * 0.36);
+  const vlHdr = upperBoxes.find((b) => /voie\s*lact/i.test(b.text));
+  const chHdr = upperBoxes.find((b) => /^cha[o0]s$/i.test(b.text.trim()));
+  const diHdr = upperBoxes.find((b) => /^d[iî1l]ners?$/i.test(b.text.trim()));
+
+  const hdrY = Math.max(vlHdr?.y1 || 0, chHdr?.y1 || 0, diHdr?.y1 || 0) || imgH * 0.12;
+  const hdrTop = Math.min(vlHdr?.y0 || imgH, chHdr?.y0 || imgH, diHdr?.y0 || imgH);
+
+  // Date boxes sit strictly above the 3 banners
+  const dateBoxes = cleanBoxes
+    .filter((b) => b.yc < (hdrTop < imgH ? hdrTop : hdrY))
+    .sort((a, b) => a.yc - b.yc || a.x0 - b.x0);
+  const dateText = dateBoxes.map((b) => b.text).join(' ');
+
+  // Tilt-immune column center dividers (xc)!
+  // Remember: VL centers sit around ~0.22*tableW, Chaos around ~0.50*tableW, Dîners around ~0.78*tableW
+  let split1;
+  let split2;
+  if (vlHdr && chHdr && diHdr) {
+    split1 = (vlHdr.x1 + chHdr.x0) / 2;
+    split2 = (chHdr.x1 + diHdr.x0) / 2;
+    // Refine split1 & split2 slightly toward the right side of Chaos (since Chaos titles are wider than the word "CHAOS")
+    split1 = vlHdr.x1 + (chHdr.x0 - vlHdr.x1) * 0.35;
+    split2 = chHdr.x1 + (diHdr.x0 - chHdr.x1) * 0.52;
+  } else {
+    const xs = cleanBoxes.filter((b) => b.yc > hdrY).map((b) => b.xc);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const span = Math.max(100, maxX - minX);
+    split1 = minX + span * 0.36;
+    split2 = minX + span * 0.68;
+  }
+
+  // Refine split1 using actual Chaos time boxes (left edge of Col 2) and split2 using Col 3 section headers
+  const bodyBoxes = cleanBoxes.filter((b) => b.yc > hdrY + 2);
+  const col3Headers = bodyBoxes.filter(
+    (b) => b.xc > split2 - imgW * 0.06 && /^(multiservices|th[eé][aâ]tres|volants|information|expo|accueil|boutique)/i.test(b.text.trim())
+  );
+  if (col3Headers.length) {
+    const leftMostC3 = Math.min(...col3Headers.map((b) => b.x0));
+    // Dîners names sit just inside Col 3's left edge (~15px left of centered headers), while Chaos names sit ~100px left!
+    const chaosNameAnchor = chHdr ? chHdr.xc : (split1 + split2) / 2;
+    split2 = (chaosNameAnchor + leftMostC3) / 2 + imgW * 0.025;
+  }
+
+  const col1Boxes = bodyBoxes.filter((b) => b.xc < split1);
+  const col2Boxes = bodyBoxes.filter((b) => b.xc >= split1 && b.xc < split2);
+  const col3Boxes = bodyBoxes.filter((b) => b.xc >= split2);
+
+  // Convert col3Boxes into Tesseract-compatible word objects so parseDinersColumn's geometric row grouper pairs Name + Lunch by exact Y!
+  const col3MinX = col3Boxes.length ? Math.min(...col3Boxes.map((b) => b.x0)) : split2;
+  const col3MaxX = col3Boxes.length ? Math.max(...col3Boxes.map((b) => b.x1)) : imgW;
+  const col3MinY = col3Boxes.length ? Math.min(...col3Boxes.map((b) => b.y0)) : hdrY;
+  const col3MaxY = col3Boxes.length ? Math.max(...col3Boxes.map((b) => b.y1)) : imgH;
+  const c3W = Math.max(100, col3MaxX - col3MinX);
+  const c3H = Math.max(100, col3MaxY - col3MinY);
+  const col3Words = col3Boxes.map((b) => ({
+    text: b.text,
+    bbox: {
+      x0: b.x0 - col3MinX,
+      y0: b.y0 - col3MinY,
+      x1: b.x1 - col3MinX,
+      y1: b.y1 - col3MinY
+    }
+  }));
+
+  const vlShows = parseShowColumnBoxes(col1Boxes, 'voie_lactee');
+  const chShows = parseShowColumnBoxes(col2Boxes, 'chaos');
+  const dinerEntries = parseDinersColumn('', col3Words, c3W, c3H);
+
+  // Merge using the exact same fuzzy majority-vote clustering + double-shift + volant coverage resolver!
+  const allNames = [
+    ...vlShows.map((s) => s.assignedName).filter(Boolean),
+    ...chShows.map((s) => s.assignedName).filter(Boolean),
+    ...dinerEntries.map((e) => e.name).filter(Boolean)
+  ];
+  const resolveName = buildNameResolver(allNames);
+
+  vlShows.forEach((s) => { if (s.assignedName) s.assignedName = resolveName(s.assignedName); });
+  chShows.forEach((s) => { if (s.assignedName) s.assignedName = resolveName(s.assignedName); });
+  dinerEntries.forEach((e) => { e.name = resolveName(e.name); });
+
+  const hasEvening =
+    vlShows.some((s) => s.time >= 1020) ||
+    chShows.some((s) => s.time >= 1020) ||
+    dinerEntries.some((e) => e.section === 'theatres_pm' || e.shiftHint === 'evening');
+
+  const theaterCounts = new Map();
+  const bump = (name, bucket) => {
+    if (!name) return;
+    if (!theaterCounts.has(name)) theaterCounts.set(name, { vlAM: 0, vlPM: 0, chAM: 0, chPM: 0 });
+    theaterCounts.get(name)[bucket]++;
+  };
+  vlShows.forEach((s) => bump(s.assignedName, s.time >= 1020 ? 'vlPM' : 'vlAM'));
+  chShows.forEach((s) => bump(s.assignedName, s.time >= 1020 ? 'chPM' : 'chAM'));
+
+  const staffByName = new Map();
+  const ensureStaff = (name, defaults) => {
+    if (!name) return null;
+    if (!staffByName.has(name)) {
+      staffByName.set(name, {
+        name,
+        orbitId: defaults.orbitId || 'info',
+        shift: defaults.shift || 'day',
+        lunchStart: defaults.lunchStart ?? null,
+        lunchEnd: defaults.lunchEnd ?? null,
+        coveredByName: null
+      });
+    }
+    return staffByName.get(name);
+  };
+
+  const sectionToOrbit = (entry) => {
+    const tc = theaterCounts.get(entry.name) || { vlAM: 0, vlPM: 0, chAM: 0, chPM: 0 };
+    if (entry.section === 'theatres_am') return tc.vlAM >= tc.chAM && tc.vlAM > 0 ? 'vl_day' : 'chaos_day';
+    if (entry.section === 'theatres_pm') return tc.vlPM > tc.chPM ? 'vl_eve' : 'chaos_eve';
+    return entry.section;
+  };
+
+  for (const e of dinerEntries) {
+    const orbitId = sectionToOrbit(e);
+    const existing = staffByName.get(e.name);
+    if (!existing) {
+      ensureStaff(e.name, {
+        orbitId,
+        shift: e.shiftHint,
+        lunchStart: e.lunchStart,
+        lunchEnd: e.lunchEnd
+      });
+    } else {
+      if (existing.shift !== e.shiftHint) existing.shift = 'double';
+      if (existing.lunchStart == null && e.lunchStart != null) {
+        existing.lunchStart = e.lunchStart;
+        existing.lunchEnd = e.lunchEnd;
+      }
+    }
+  }
+
+  theaterCounts.forEach((tc, name) => {
+    const total = tc.vlAM + tc.vlPM + tc.chAM + tc.chPM;
+    if (staffByName.has(name)) {
+      const st = staffByName.get(name);
+      if ((tc.vlAM + tc.chAM > 0) && (tc.vlPM + tc.chPM > 0)) st.shift = 'double';
+      return;
+    }
+    if (total < 2) return;
+    const isAM = tc.vlAM + tc.chAM > 0;
+    const isPM = tc.vlPM + tc.chPM > 0;
+    let orbitId = 'chaos_day';
+    if (tc.vlAM >= tc.chAM && tc.vlAM > 0) orbitId = 'vl_day';
+    else if (tc.chAM > 0) orbitId = 'chaos_day';
+    else if (tc.vlPM >= tc.chPM) orbitId = 'vl_eve';
+    else orbitId = 'chaos_eve';
+    ensureStaff(name, {
+      orbitId,
+      shift: isAM && isPM ? 'double' : isPM ? 'evening' : 'day'
+    });
+  });
+
   const staffArr = Array.from(staffByName.values());
   const volantNames = new Set(staffArr.filter((p) => p.orbitId === 'volants').map((p) => p.name));
   [...vlShows, ...chShows].forEach((show) => {
