@@ -11,9 +11,9 @@
 // - Single unified 60/120Hz rAF loop with zero per-frame allocations
 // ============================================================================
 
-import { getPlanetImageUrl } from './celestial.js?v=15.5';
-import { createMeditationShader } from './meditationShader.js?v=15.5';
-import { evaluateChoreography, smoothstep } from './meditationChoreo.js?v=15.5';
+import { getPlanetImageUrl } from './celestial.js?v=16.1';
+import { createMeditationShader } from './meditationShader.js?v=16.1';
+import { evaluateChoreography, smoothstep } from './meditationChoreo.js?v=16.1';
 
 const PLANET_PALETTES = {
   mars: { nebulaA: [190, 88, 52], nebulaB: [42, 26, 62], halo: [232, 122, 78] },
@@ -64,6 +64,9 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
   let waterClock = 0.01;
   let photonClock = 0.01;
   let retroClock = 0;
+  let neptuneWindClock = 0.01;
+  let saturnWaterClock = 0.01;
+  let jupiterBandClock = 0.01;
 
   let w = Math.max(320, window.innerWidth);
   let h = Math.max(240, window.innerHeight);
@@ -158,6 +161,14 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
     phase: i * 0.41,
     r: 2.0 + (i % 3) * 0.9
   }));
+
+  // Jupiter Step 4 Galilean moons (4:2:1 Laplace resonance, hoisted for ZERO per-frame GC allocations!)
+  const JUPITER_MOONS = [
+    { rRatio: 0.62, spd: 0.40, ph: 0.4, sz: 3.0, col: '#ffe18c' },
+    { rRatio: 0.72, spd: 0.20, ph: 2.1, sz: 2.6, col: '#d8ecff' },
+    { rRatio: 0.84, spd: 0.10, ph: 4.0, sz: 3.3, col: '#e8d8c4' },
+    { rRatio: 0.96, spd: 0.06, ph: 5.5, sz: 2.4, col: '#b8c4d8' }
+  ];
 
   const resize = () => {
     dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -297,6 +308,8 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
     const isMarsSilence = astreId === 'mars' && stepIdx === 1;
     const isMarsSunset = astreId === 'mars' && stepIdx === 3;
     const isMarsReturn = astreId === 'mars' && stepIdx === 4;
+    const isPlutoFar = astreId === 'pluton' && stepIdx === 0;
+    const isPlutoTwilight = astreId === 'pluton' && stepIdx === 1;
     const isPlutoHeart = astreId === 'pluton' && stepIdx === 2;
     const isPlutoHaze = astreId === 'pluton' && stepIdx === 3;
     const isPlutoCharon = astreId === 'pluton' && stepIdx === 4;
@@ -318,9 +331,21 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
     const isVenusRetro = astreId === 'venus' && stepIdx === 2;
     const isVenusAlbedo = astreId === 'venus' && stepIdx === 3;
     const isVenusReturn = astreId === 'venus' && stepIdx === 4;
+    const isSaturnThin = astreId === 'saturne' && stepIdx === 0;
+    const isSaturnCassini = astreId === 'saturne' && stepIdx === 1;
+    const isSaturnBuoyant = astreId === 'saturne' && stepIdx === 2;
+    const isSaturnChampagne = astreId === 'saturne' && stepIdx === 3;
+    const isSaturnReturn = astreId === 'saturne' && stepIdx === 4;
+    const isJupiterBands = astreId === 'jupiter' && stepIdx === 0;
+    const isJupiterStorm = astreId === 'jupiter' && stepIdx === 1;
+    const isJupiterShield = astreId === 'jupiter' && stepIdx === 2;
     const isJupiterMoons = astreId === 'jupiter' && stepIdx === 3;
+    const isJupiterReturn = astreId === 'jupiter' && stepIdx === 4;
     const isNeptuneCalc = astreId === 'neptune' && stepIdx === 0;
+    const isNeptuneFar = astreId === 'neptune' && stepIdx === 1;
+    const isNeptuneWinds = astreId === 'neptune' && stepIdx === 2;
     const isNeptuneDiamonds = astreId === 'neptune' && stepIdx === 3;
+    const isNeptuneReturn = astreId === 'neptune' && stepIdx === 4;
     const isSunCore = astreId === 'soleil' && stepIdx === 0;
     const isSunPhoton = astreId === 'soleil' && stepIdx === 1;
     const isSunRadiate = astreId === 'soleil' && stepIdx === 2;
@@ -356,18 +381,26 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
     const moonHoriz2D = 1.0 - moonRidgeNormY;
     const mercHorizNormY = Math.max(0.22, Math.min(0.46, pCentNormY - 0.13));
     const mercHoriz2D = 1.0 - mercHorizNormY;
+    const saturnSeaNormY = Math.max(0.18, Math.min(0.42, pCentNormY - 0.14))
+      + (isSaturnBuoyant ? (breath - 0.5) * 0.035 * choreo.c1 : 0);
+    const saturnSea2D = 1.0 - saturnSeaNormY;
 
     // Monotonic integrated physics clocks (ZERO backwards inversion when decelerating + Pause-aware!)
     const gravBoost = isMarsGravity
       ? (1.0 + choreo.c1 * 1.95 * (1.0 - choreo.c2 * 0.72))
       : isMoonFloat
         ? (1.0 + choreo.c0 * 1.65)
-        : 1.0;
+        : isPlutoTwilight
+          ? (1.0 + choreo.c2 * 1.85)
+          : 1.0;
     if (playing && !reducedMotion) {
       moteClock += dtSec * gravBoost;
       waterClock += dtSec * (0.18 - 0.115 * choreo.c1);
       photonClock += dtSec * (0.18 - 0.11 * choreo.c2);
       retroClock += dtSec * (0.28 - 0.18 * (isVenusRetro ? choreo.c1 : 0));
+      neptuneWindClock += dtSec * (0.44 - 0.34 * (isNeptuneWinds ? choreo.c1 : 0.7));
+      saturnWaterClock += dtSec * (0.55 - 0.15 * (isSaturnBuoyant ? choreo.c1 : 0));
+      jupiterBandClock += dtSec * (0.16 - 0.05 * (isJupiterBands ? choreo.c2 : 0));
     }
 
     // Shared normalized Apollo-8 Earthrise position passed to BOTH WebGL Mode 11 and 2D `terre.png`!
@@ -376,14 +409,26 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
       0.86,
       moonRidgeNormY + 0.075 + 0.185 * choreo.c0 + (reducedMotion ? 0 : Math.sin(t * 0.4) * 0.004)
     );
-    const shaderC2 = isMoonEarthrise ? earthNormX : choreo.c2;
+    const shaderC0 = isNeptuneDiamonds ? 0.12 : choreo.c0;
+    const shaderC1 = isNeptuneDiamonds ? (0.85 + 0.15 * choreo.c0) : choreo.c1;
+    const shaderC2 = isMoonEarthrise
+      ? earthNormX
+      : isNeptuneDiamonds
+        ? (0.30 + 0.70 * choreo.c1)
+        : choreo.c2;
     const shaderC3 = isMoonEarthrise
       ? earthNormY
       : choreo.shaderMode === 9
         ? waterClock
         : choreo.shaderMode === 12
           ? photonClock
-          : choreo.c3;
+          : choreo.shaderMode === 6
+            ? neptuneWindClock
+            : choreo.shaderMode === 15
+              ? saturnWaterClock
+              : choreo.shaderMode === 16
+                ? jupiterBandClock
+                : choreo.c3;
 
     const shaderAlive = Boolean(shader && shader.isAlive());
 
@@ -398,8 +443,8 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
         dia: smoothDia,
         breath,
         audioProgress: prog,
-        c0: choreo.c0,
-        c1: choreo.c1,
+        c0: shaderC0,
+        c1: shaderC1,
         c2: shaderC2,
         c3: shaderC3,
         mode: choreo.shaderMode,
@@ -440,6 +485,7 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
       if (isMarsSunset && s.y > marsHoriz2D - 0.035) continue;
       if (isMoonEarthrise && s.y > moonHoriz2D - 0.025) continue;
       if (isMercuryThreshold && s.y > mercHoriz2D - 0.015) continue;
+      if (isSaturnBuoyant && s.y > saturnSea2D - 0.015) continue;
       const sx = ((s.x + t * 0.0005 * s.depth) % 1) * w;
       const sy = s.y * h;
       const tw = reducedMotion ? 0.55 : baseStarAlpha + twinkleAmp * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
@@ -459,6 +505,7 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
       if (isMoonEarthrise && my > moonHoriz2D * h - 4) continue;
       if (isMarsSunset && my > marsHoriz2D * h - 6) continue;
       if (isMercuryThreshold && my > mercHoriz2D * h - 4) continue;
+      if (isSaturnBuoyant && my > saturnSea2D * h - 4) continue;
       const ma = reducedMotion ? 0.12 : 0.07 + 0.14 * (0.5 + 0.5 * Math.sin(t * 0.85 + m.phase));
       ctx.fillStyle = `rgba(245, 224, 178, ${(ma * ((isMarsSunset || isMoonEarthrise) ? 0.35 : 1)).toFixed(3)})`;
       ctx.beginPath();
@@ -506,16 +553,16 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
       }
     }
 
-    // 3C. Neptune Step 4: Slow descending prismatic diamond rain!
+    // 3C. Neptune Step 4: Slow descending prismatic diamond rain (`choreo.c0`, monotonic `moteClock`)!
     if (isNeptuneDiamonds) {
-      const rainVis = smoothstep(0.14, 0.58, prog);
+      const rainVis = choreo.c0;
       if (rainVis > 0.02) {
         ctx.save();
         for (const d of diamondRain) {
-          const dx = (d.x * w) + Math.sin(t * 0.7 + d.phase) * 8;
-          const dy = (((d.y + t * d.spd) % 1) * h);
-          const glint = (0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(t * 2.4 + d.phase), 2)) * rainVis;
-          ctx.fillStyle = `rgba(186, 232, 255, ${(glint * 0.75).toFixed(3)})`;
+          const dx = (d.x * w) + Math.sin(moteClock * 0.7 + d.phase) * 8;
+          const dy = (((d.y + moteClock * d.spd) % 1) * h);
+          const glint = (0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(moteClock * 2.4 + d.phase), 2)) * rainVis;
+          ctx.fillStyle = `rgba(186, 232, 255, ${(glint * 0.78).toFixed(3)})`;
           ctx.beginPath();
           ctx.moveTo(dx, dy - d.sz * 1.4);
           ctx.lineTo(dx + d.sz * 0.85, dy);
@@ -526,6 +573,83 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
         }
         ctx.restore();
       }
+    }
+
+    // 3C-bis. Neptune Step 2 & Pluton Step 1: Tiny distant pinpoint Star-Sun far in upper-left sky!
+    if ((isNeptuneFar && choreo.c0 > 0.02) || (isPlutoFar && choreo.c0 > 0.02)) {
+      const sunVis = choreo.c0;
+      const sx = w * 0.14;
+      const sy = h * 0.22;
+      const starSz = isPlutoFar ? (3.2 - choreo.c1 * 1.2) : 3.4;
+      ctx.save();
+      const sg = ctx.createRadialGradient(sx, sy, 0.5, sx, sy, 18);
+      sg.addColorStop(0, `rgba(255, 250, 232, ${(0.92 * sunVis).toFixed(3)})`);
+      sg.addColorStop(0.35, `rgba(198, 224, 255, ${(0.34 * sunVis).toFixed(3)})`);
+      sg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 18, 0, Math.PI * 2);
+      ctx.fill();
+      // Fine 4-point diffraction star
+      ctx.strokeStyle = `rgba(255, 250, 234, ${(0.72 * sunVis).toFixed(3)})`;
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(sx - starSz * 3, sy);
+      ctx.lineTo(sx + starSz * 3, sy);
+      ctx.moveTo(sx, sy - starSz * 3);
+      ctx.lineTo(sx, sy + starSz * 3);
+      ctx.stroke();
+      // Ultra-delicate 4-hour starlight beam on Neptune II
+      if (isNeptuneFar) {
+        const bGrad = ctx.createLinearGradient(sx, sy, cx, cy);
+        bGrad.addColorStop(0, `rgba(190, 224, 255, ${(0.22 * sunVis).toFixed(3)})`);
+        bGrad.addColorStop(1, 'rgba(130, 188, 255, 0)');
+        ctx.strokeStyle = bGrad;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(cx, cy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 3C-ter. Jupiter Step 3: Distant comets gracefully deflected around Jupiter's gravity shield (`c0`)!
+    if (isJupiterShield && choreo.c0 > 0.02) {
+      ctx.save();
+      for (let k = 0; k < 3; k++) {
+        const u = (moteClock * (0.14 + k * 0.025) + k * 0.34) % 1;
+        const dirY = k === 1 ? -1 : 1;
+        // Smooth quadratic Bezier curving cleanly AROUND Jupiter's protective gravity radius!
+        const x0 = cx - smoothDia * 1.45;
+        const y0 = cy + dirY * smoothDia * (0.28 + k * 0.14);
+        const xc = cx - smoothDia * 0.12;
+        const yc = cy + dirY * smoothDia * (0.92 + k * 0.12);
+        const x1 = cx + smoothDia * 1.35;
+        const y1 = cy + dirY * smoothDia * (1.28 + k * 0.14);
+        const inv = 1 - u;
+        const px = inv * inv * x0 + 2 * inv * u * xc + u * u * x1;
+        const py = inv * inv * y0 + 2 * inv * u * yc + u * u * y1;
+        const uPrev = Math.max(0, u - 0.06);
+        const ip = 1 - uPrev;
+        const tx = ip * ip * x0 + 2 * ip * uPrev * xc + uPrev * uPrev * x1;
+        const ty = ip * ip * y0 + 2 * ip * uPrev * yc + uPrev * uPrev * y1;
+        const fade = Math.sin(u * Math.PI) * choreo.c0;
+        const cg = ctx.createLinearGradient(px, py, tx, ty);
+        cg.addColorStop(0, `rgba(255, 238, 198, ${(0.78 * fade).toFixed(3)})`);
+        cg.addColorStop(1, 'rgba(255, 212, 148, 0)');
+        ctx.strokeStyle = cg;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255, 248, 224, ${(0.88 * fade).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     // 3D. Mercure Step 3: Silky quicksilver droplets gliding smoothly past (`c0`), catching brief
@@ -579,10 +703,9 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
       skipStandardOrb = true;
     }
 
-    // 4B. Pluton Step 4: Live Audio-Synced Eclipse!
-    // At prog 0.0 -> 0.45, Pluto's HD orb smoothly dims into the WebGL backlit obsidian eclipse + blue Rayleigh ring!
+    // 4B. Pluton Step 4: Live Audio-Synced Eclipse (`choreo.c0` -> obsidian disc, `choreo.c1` -> blue Rayleigh ring)!
     if (isPlutoHaze) {
-      const eclipseAmt = smoothstep(0.16, 0.56, prog);
+      const eclipseAmt = choreo.c0;
       if (!shaderAlive) {
         const hazeImg = getImg(PLUTO_HAZE_URL);
         const softPluto = getPlutoSoftSprite(hazeImg);
@@ -590,13 +713,12 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
           const targetRingDia = vueMode === 'commandes' ? Math.min(smoothDia * 1.18, w * 0.78) : Math.min(w * (isPortrait ? 0.74 : 0.44), h * 0.52);
           const softDia = targetRingDia / 0.54;
           ctx.save();
-          ctx.globalAlpha = eclipseAmt;
+          ctx.globalAlpha = Math.max(eclipseAmt, choreo.c1);
           ctx.globalCompositeOperation = 'screen';
           ctx.drawImage(softPluto, cx - softDia * 0.5, cy - softDia * 0.5, softDia, softDia);
           ctx.restore();
         }
       }
-      if (eclipseAmt > 0.78) skipStandardOrb = true;
     }
 
     // 4C. Lune Step 4: Iconic Apollo-8 Earthrise!
@@ -642,7 +764,7 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
     }
 
     // 5. Monumental Living Celestial Orb (with audio-synced choreography!)
-    const plutoFade = isPlutoHaze ? Math.max(0, 1 - smoothstep(0.16, 0.58, prog)) : 1.0;
+    const plutoFade = isPlutoHaze ? Math.max(0, 1 - choreo.c0) : 1.0;
     const orbAlpha = (isMarsSunset || isMoonEarthrise) ? 0 : plutoFade;
 
     if (!skipStandardOrb && orbAlpha > 0.01) {
@@ -651,29 +773,45 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
 
       const isSaturn = astreId === 'saturne';
       const isSun = astreId === 'soleil';
-      // Lock vertical bob during total solar eclipse so dark lunar disc stays pixel-flush with WebGL corona!
-      const floatY = (reducedMotion || isSunEclipse) ? 0 : Math.sin(t * 0.55) * 4.5;
-      // Audio-synced gentle camera & buoyancy moves (Lots 1 & 2 calibrated to exact Tova cues!):
-      // - Mars I (38% gravity), Lune II (1/6 gravity), Vénus II (50km cloud ascent), Soleil V (gentle stretch)
-      // - Mars V: smooth return downward as Earth gravity settles back
-      // - Terre I (Overview Effect): orbital pull-back; Terre V: gentle homecoming descent
+      // Lock vertical bob during total eclipses so 2D sprites stay pixel-flush with WebGL rings/coronas!
+      const floatY = (reducedMotion || isSunEclipse || isPlutoHaze) ? 0 : Math.sin(t * 0.55) * 4.5;
+      // Audio-synced gentle camera & buoyancy moves across ALL 50 scenes!
       const levitationY = isMarsGravity
         ? -choreo.c1 * 14.0
         : isMoonFloat
           ? -choreo.c0 * 13.0
           : isVenusClouds
             ? -choreo.c2 * 12.0
-            : isSunReturn
-              ? -choreo.c0 * 6.5
-              : isMarsReturn
-                ? -(1.0 - choreo.c1) * 7.0
-                : 0;
+            : isSaturnThin
+              ? -choreo.c2 * 9.0
+              : isSaturnBuoyant
+                ? (-choreo.c0 * 6.0 - (breath - 0.5) * 12.0 * choreo.c1)
+                : isPlutoTwilight
+                  ? -choreo.c2 * 14.0
+                  : isNeptuneReturn
+                    ? -choreo.c0 * 8.0
+                    : isSunReturn
+                      ? -choreo.c0 * 6.5
+                      : isMarsReturn
+                        ? -(1.0 - choreo.c1) * 7.0
+                        : isJupiterReturn
+                          ? -(1.0 - choreo.c0) * 6.0
+                          : 0;
       const overviewZoom = isEarthOverview
         ? (1.08 - choreo.c1 * 0.13)
         : isEarthReturn
           ? (0.96 + choreo.c0 * 0.08)
-          : 1.0;
-      const breathScale = (1.0 + (reducedMotion ? 0 : (breath - 0.5) * 0.044)) * overviewZoom;
+          : isJupiterStorm
+            ? (1.06 - choreo.c1 * 0.14)
+            : isNeptuneFar
+              ? (1.04 - choreo.c0 * 0.10)
+              : isPlutoFar
+                ? (1.07 - choreo.c1 * 0.14)
+                : isPlutoHeart
+                  ? (0.96 + choreo.c0 * 0.10)
+                  : 1.0;
+      const breathAmp = isJupiterBands ? (0.044 + 0.024 * choreo.c2) : 0.044;
+      const breathScale = (1.0 + (reducedMotion ? 0 : (breath - 0.5) * breathAmp)) * overviewZoom;
       const drawDia = smoothDia * breathScale;
       const oy = cy + floatY + levitationY;
 
@@ -710,19 +848,184 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
         ctx.stroke();
       }
 
-      // Neptune Step 1: Golden mathematical orbital discovery arc tracing into existence!
+      // Neptune Step 1: Le Verrier 1846 golden mathematical orbital arc (`c0`), inner listening ripples (`c1`),
+      // and tranquil cobalt stillness (`c2`)!
       if (isNeptuneCalc) {
-        const arcProg = smoothstep(0.05, 0.62, prog);
+        const arcProg = choreo.c0;
+        const arcFade = 1.0 - choreo.c2 * 0.65;
         if (arcProg > 0.01) {
           ctx.save();
-          ctx.strokeStyle = `rgba(240, 215, 160, ${(0.34 * Math.sin(arcProg * Math.PI * 0.85)).toFixed(3)})`;
-          ctx.lineWidth = 1.25;
+          ctx.strokeStyle = `rgba(242, 218, 162, ${(0.36 * Math.sin(arcProg * Math.PI * 0.85) * arcFade).toFixed(3)})`;
+          ctx.lineWidth = 1.3;
           ctx.setLineDash([4, 5]);
           ctx.beginPath();
           ctx.arc(cx, oy, drawDia * 0.66, -Math.PI * 0.75, -Math.PI * 0.75 + Math.PI * 1.55 * arcProg);
           ctx.stroke();
+          ctx.setLineDash([]);
+          // Delicate astronomical crosshair ticks converging on Neptune
+          const cr = drawDia * 0.72;
+          ctx.strokeStyle = `rgba(242, 218, 162, ${(0.26 * arcProg * arcFade).toFixed(3)})`;
+          for (let k = 0; k < 4; k++) {
+            const a = (k * Math.PI) * 0.5;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(a) * (cr - 7), oy + Math.sin(a) * (cr - 7));
+            ctx.lineTo(cx + Math.cos(a) * (cr + 7), oy + Math.sin(a) * (cr + 7));
+            ctx.stroke();
+          }
           ctx.restore();
         }
+        if (choreo.c1 > 0.02) {
+          for (let k = 0; k < 2; k++) {
+            const lr = drawDia * (0.56 + k * 0.09 + breath * 0.04);
+            ctx.strokeStyle = `rgba(116, 186, 255, ${(0.20 * choreo.c1 * (1 - k * 0.35)).toFixed(3)})`;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(cx, oy, lr, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Neptune Step 2: Slow nocturnal deep-ocean breath swell rings (`c1`)
+      if (isNeptuneFar && choreo.c1 > 0.02) {
+        for (let k = 0; k < 2; k++) {
+          const swR = drawDia * (0.60 + k * 0.11 + (breath - 0.5) * 0.08);
+          ctx.strokeStyle = `rgba(104, 174, 255, ${(0.20 * choreo.c1 * (1 - k * 0.35)).toFixed(3)})`;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.arc(cx, oy, swR, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      // Neptune Step 4 & 5: Quiet silver-cyan inner dignity rim (`c1`) / cerulean-gold awakening rim (`c1`)
+      if (isNeptuneDiamonds && choreo.c1 > 0.02) {
+        ctx.strokeStyle = `rgba(176, 224, 255, ${(0.34 * choreo.c1 * (0.82 + 0.18 * breath)).toFixed(3)})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(cx, oy, drawDia * 0.512, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (isNeptuneReturn && choreo.c1 > 0.02) {
+        ctx.strokeStyle = `rgba(182, 226, 255, ${(0.38 * choreo.c1).toFixed(3)})`;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(cx, oy, drawDia * 0.515, Math.PI * 0.14, Math.PI * 0.86);
+        ctx.stroke();
+      }
+
+      // Saturne Step 1, 2, 4, 5: Crystalline ring lanes, Cassini clarity, champagne warmth & balanced orbit!
+      if (isSaturnThin && (choreo.c1 > 0.02 || choreo.c2 > 0.02)) {
+        ctx.save();
+        ctx.translate(cx, oy);
+        ctx.rotate(-0.255);
+        ctx.strokeStyle = `rgba(255, 244, 212, ${(0.24 * choreo.c1 + 0.22 * choreo.c2).toFixed(3)})`;
+        ctx.lineWidth = 1.8 - choreo.c2 * 0.9; // Visually thins into paper-fine crystalline line!
+        ctx.beginPath();
+        ctx.ellipse(0, 0, drawDia * 0.53, drawDia * 0.188, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (isSaturnCassini && (choreo.c0 > 0.02 || choreo.c1 > 0.02)) {
+        ctx.save();
+        ctx.translate(cx, oy);
+        ctx.rotate(-0.255);
+        // Inner & outer concentric ice-ring tracks framing the crisp Cassini Division gap!
+        ctx.strokeStyle = `rgba(255, 236, 192, ${(0.26 * choreo.c0).toFixed(3)})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, drawDia * 0.45, drawDia * 0.158, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(0, 0, drawDia * 0.56, drawDia * 0.198, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        if (choreo.c1 > 0.02) {
+          ctx.strokeStyle = `rgba(248, 224, 168, ${(0.22 * choreo.c1 * (0.8 + 0.2 * breath)).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, drawDia * (0.62 + breath * 0.025), drawDia * (0.22 + breath * 0.012), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      if (isSaturnChampagne && (choreo.c0 > 0.02 || choreo.c1 > 0.02)) {
+        const cg = ctx.createRadialGradient(cx - drawDia * 0.22, oy - drawDia * 0.18, 4, cx, oy, drawDia * 0.78);
+        cg.addColorStop(0, `rgba(255, 236, 188, ${(0.22 * choreo.c0).toFixed(3)})`);
+        cg.addColorStop(1, 'rgba(255, 220, 150, 0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(cx, oy, drawDia * 0.78, 0, Math.PI * 2);
+        ctx.fill();
+        if (choreo.c1 > 0.02) {
+          ctx.strokeStyle = `rgba(255, 238, 196, ${(0.24 * choreo.c1 * (0.82 + 0.18 * breath)).toFixed(3)})`;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.arc(cx, oy, drawDia * (0.64 + breath * 0.03), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      if (isSaturnReturn && choreo.c0 > 0.02) {
+        ctx.save();
+        ctx.translate(cx, oy);
+        ctx.rotate(-0.255);
+        ctx.strokeStyle = `rgba(252, 226, 168, ${(0.34 * choreo.c0 * (0.82 + 0.18 * breath)).toFixed(3)})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, drawDia * 0.58, drawDia * 0.205, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Jupiter Step 2, 3, 5: Calm perspective halo (`c2`), protective gravity shield (`c1`), grounded rim (`c1`)
+      if (isJupiterStorm && choreo.c2 > 0.02) {
+        ctx.strokeStyle = `rgba(224, 232, 248, ${(0.24 * choreo.c2 * (0.82 + 0.18 * breath)).toFixed(3)})`;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(cx, oy, drawDia * (0.64 + breath * 0.04), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (isJupiterShield && choreo.c1 > 0.02) {
+        ctx.strokeStyle = `rgba(248, 204, 134, ${(0.32 * choreo.c1 * (0.82 + 0.18 * breath)).toFixed(3)})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(cx, oy, drawDia * (0.62 + breath * 0.03), Math.PI * 0.55, Math.PI * 1.45);
+        ctx.stroke();
+      }
+      if (isJupiterReturn && choreo.c1 > 0.02) {
+        ctx.strokeStyle = `rgba(242, 192, 132, ${(0.40 * choreo.c1 * (0.82 + 0.18 * breath)).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, oy, drawDia * 0.515, Math.PI * 0.14, Math.PI * 0.86);
+        ctx.stroke();
+      }
+
+      // Pluton Step 1, 2, 5: Tranquil distance boundary (`c2`), twilight limb (`c0`/`c1`), awakening rim (`c2`)
+      if (isPlutoFar && choreo.c2 > 0.02) {
+        ctx.strokeStyle = `rgba(164, 206, 250, ${(0.22 * choreo.c2 * (0.82 + 0.18 * breath)).toFixed(3)})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(cx, oy, drawDia * (0.66 + breath * 0.04), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (isPlutoTwilight && (choreo.c0 > 0.02 || choreo.c1 > 0.02)) {
+        ctx.strokeStyle = `rgba(156, 198, 246, ${(0.34 * choreo.c0).toFixed(3)})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(cx, oy, drawDia * 0.506, Math.PI * 0.58, Math.PI * 1.42);
+        ctx.stroke();
+        if (choreo.c1 > 0.02) {
+          ctx.strokeStyle = `rgba(146, 186, 238, ${(0.20 * choreo.c1 * (0.8 + 0.2 * breath)).toFixed(3)})`;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(cx, oy, drawDia * (0.62 + breath * 0.04), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      if (isPlutoCharon && choreo.c2 > 0.02) {
+        ctx.strokeStyle = `rgba(246, 212, 194, ${(0.38 * choreo.c2 * (0.82 + 0.18 * breath)).toFixed(3)})`;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(cx, oy, drawDia * 0.514, Math.PI * 0.14, Math.PI * 0.86);
+        ctx.stroke();
       }
 
       // Terre Step 2: Razor-thin 30km luminous sapphire atmospheric rim ("un vernis d'air")
@@ -1003,16 +1306,29 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
         ctx.restore();
       }
 
-      // Pluton Step 5: Companion moon Charon gliding smoothly into tidal-lock beside Pluton!
+      // Pluton Step 5: Companion moon Charon gliding smoothly into tidal-lock (`c0`) with barycenter bond (`c1`)!
       if (isPlutoCharon) {
-        const chVis = smoothstep(0.08, 0.52, prog);
+        const chVis = choreo.c0;
         const moonImg = getImg(getPlanetImageUrl('lune'));
         const cr = Math.max(18, drawDia * 0.16);
-        const chx = cx + drawDia * (0.64 - 0.14 * chVis);
-        const chy = oy - drawDia * 0.12 + (reducedMotion ? 0 : Math.cos(t * 0.45) * 3.5);
+        const chx = cx + drawDia * (0.66 - 0.14 * chVis);
+        const chy = oy - drawDia * 0.12 + (reducedMotion ? 0 : Math.cos(moteClock * 0.45) * 3.5);
+        if (choreo.c1 > 0.02) {
+          // Subtle luminous tidal-lock barycenter bond linking Pluto & Charon ("personne n'est seul")
+          const bGrad = ctx.createLinearGradient(cx, oy, chx, chy);
+          bGrad.addColorStop(0, `rgba(232, 206, 214, ${(0.34 * choreo.c1).toFixed(3)})`);
+          bGrad.addColorStop(0.5, `rgba(176, 214, 255, ${(0.42 * choreo.c1).toFixed(3)})`);
+          bGrad.addColorStop(1, `rgba(220, 232, 252, ${(0.34 * choreo.c1).toFixed(3)})`);
+          ctx.strokeStyle = bGrad;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(cx + drawDia * 0.44, oy - drawDia * 0.09);
+          ctx.lineTo(chx - cr * 0.9, chy);
+          ctx.stroke();
+        }
         if (moonImg && moonImg.complete && moonImg.naturalWidth) {
           ctx.save();
-          ctx.globalAlpha = orbAlpha * (0.25 + 0.68 * chVis);
+          ctx.globalAlpha = orbAlpha * (0.22 + 0.74 * chVis);
           ctx.drawImage(moonImg, chx - cr, chy - cr, cr * 2, cr * 2);
           ctx.restore();
         }
@@ -1092,20 +1408,47 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
         }
       }
 
-      // Pluton Step 3: Warm rose-ivory heartbeat glow softly lighting Tombaugh Regio (icy heart)!
+      // Jupiter Step 2: Great Red Spot warm spiral eddy on southern belt (`c0`), calming as we pull back (`c1`)
+      if (isJupiterStorm && choreo.c0 > 0.02) {
+        const sx = cx + drawDia * 0.11;
+        const sy = oy + drawDia * 0.15;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(moteClock * 0.35);
+        const sg = ctx.createRadialGradient(0, 0, 1, 0, 0, drawDia * 0.14);
+        sg.addColorStop(0, `rgba(232, 118, 76, ${(0.34 * choreo.c0 * (1.0 - choreo.c1 * 0.35)).toFixed(3)})`);
+        sg.addColorStop(1, 'rgba(220, 110, 68, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, drawDia * 0.14, drawDia * 0.085, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Pluton Step 3: Warm rose-ivory glow on Tombaugh Regio (`c1`) + calm 60-BPM heartbeat ripple (`c2`)!
       if (isPlutoHeart) {
-        const heartVis = smoothstep(0.24, 0.78, prog);
+        const heartVis = choreo.c1;
         if (heartVis > 0.02) {
-          const hBeat = 0.5 + 0.5 * Math.sin(t * 2.8);
+          const beatT = (moteClock * 0.92) % 1;
+          const dLub = (beatT - 0.14) * 14.0;
+          const hBeat = Math.exp(-(dLub * dLub));
           const hx = cx + drawDia * 0.06;
           const hy = oy + drawDia * 0.04;
           const hg = ctx.createRadialGradient(hx, hy, 2, hx, hy, drawDia * 0.28);
-          hg.addColorStop(0, `rgba(255, 224, 210, ${(0.34 * heartVis * (0.7 + 0.3 * hBeat)).toFixed(3)})`);
+          hg.addColorStop(0, `rgba(255, 224, 210, ${(0.34 * heartVis * (0.72 + 0.28 * hBeat)).toFixed(3)})`);
           hg.addColorStop(1, 'rgba(255, 190, 175, 0)');
           ctx.fillStyle = hg;
           ctx.beginPath();
           ctx.arc(hx, hy, drawDia * 0.28, 0, Math.PI * 2);
           ctx.fill();
+          if (choreo.c2 > 0.02) {
+            const pRad = drawDia * (0.14 + beatT * 0.44);
+            ctx.strokeStyle = `rgba(255, 218, 204, ${(0.32 * (1 - beatT) * choreo.c2).toFixed(3)})`;
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.arc(hx, hy, pRad, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         }
       }
 
@@ -1124,17 +1467,17 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
         ctx.restore();
       }
 
-      // Saturn: Shimmering icy dust gliding along the inclined ring plane
+      // Saturn: Shimmering icy dust gliding monotonically along the inclined ring plane (`moteClock`)
       if (isSaturn) {
         ctx.save();
         ctx.translate(cx, oy);
         ctx.rotate(-0.255);
         for (const d of saturnDust) {
-          const a = d.ang + t * d.speed;
+          const a = d.ang + moteClock * d.speed;
           const px = Math.cos(a) * drawDia * d.radRatio;
           const py = Math.sin(a) * drawDia * d.radRatio * 0.34;
           if (Math.sin(a) < -0.08 && Math.abs(px) < drawDia * 0.21) continue;
-          const sh = reducedMotion ? 0.32 : 0.15 + 0.45 * (0.5 + 0.5 * Math.sin(t * 1.4 + d.phase));
+          const sh = reducedMotion ? 0.32 : 0.15 + 0.45 * (0.5 + 0.5 * Math.sin(moteClock * 1.4 + d.phase));
           ctx.fillStyle = `rgba(255, 240, 200, ${sh.toFixed(3)})`;
           ctx.beginPath();
           ctx.arc(px, py, d.size, 0, Math.PI * 2);
@@ -1223,28 +1566,35 @@ export function createMeditationStage(canvas, { shaderCanvas = null, onFrame } =
         ctx.stroke();
       }
 
-      // Jupiter Step 4: Four Galilean moons in exact 4:2:1 Laplace orbital resonance
+      // Jupiter Step 4: Four Galilean moons in exact 4:2:1 Laplace orbital resonance (zero per-frame allocations!)
       if (isJupiterMoons) {
-        const moons = [
-          { r: drawDia * 0.62, spd: 0.40, ph: 0.4, sz: 3.0, col: '#ffe18c' },
-          { r: drawDia * 0.72, spd: 0.20, ph: 2.1, sz: 2.6, col: '#d8ecff' },
-          { r: drawDia * 0.84, spd: 0.10, ph: 4.0, sz: 3.3, col: '#e8d8c4' },
-          { r: drawDia * 0.96, spd: 0.06, ph: 5.5, sz: 2.4, col: '#b8c4d8' }
-        ];
+        const mVis = 0.25 + 0.75 * choreo.c0;
         ctx.save();
         ctx.translate(cx, oy);
         ctx.rotate(-0.18);
-        moons.forEach((m) => {
-          const ang = t * m.spd + m.ph;
-          const mx = Math.cos(ang) * m.r;
-          const my = Math.sin(ang) * m.r * 0.22;
+        for (let idx = 0; idx < JUPITER_MOONS.length; idx++) {
+          const m = JUPITER_MOONS[idx];
+          const mr = drawDia * m.rRatio;
+          // Crisp delicate elliptical orbital thread for each moon (reset globalAlpha each iteration!)
+          ctx.globalAlpha = orbAlpha;
+          ctx.strokeStyle = `rgba(226, 214, 192, ${(0.07 + 0.11 * choreo.c0 + 0.06 * choreo.c1 * breath).toFixed(3)})`;
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, mr, mr * 0.22, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          const ang = moteClock * m.spd + m.ph;
+          const mx = Math.cos(ang) * mr;
+          const my = Math.sin(ang) * mr * 0.22;
+          const individualVis = Math.max(0.18, Math.min(1, mVis * 1.3 - idx * 0.16));
           if (Math.sin(ang) > -0.15 || Math.abs(mx) > drawDia * 0.46) {
+            ctx.globalAlpha = orbAlpha * individualVis;
             ctx.fillStyle = m.col;
             ctx.beginPath();
             ctx.arc(mx, my, m.sz, 0, Math.PI * 2);
             ctx.fill();
           }
-        });
+        }
         ctx.restore();
       }
 

@@ -1,5 +1,5 @@
 // ============================================================================
-// MEDITATION WEBGL ATMOSPHERIC SHADER ENGINE (V15.5 — LOTS 1 & 2 CERTIFIED EDITION)
+// MEDITATION WEBGL ATMOSPHERIC SHADER ENGINE (V16.1 — ALL 50/50 CERTIFIED EDITION)
 // - Zero-dependency pure WebGL1/2 procedural GLSL fragment shader (0 KB libs!)
 // - Driven in real time by Tova's recorded audio clock (`u_prog` in 0..1)
 //   + live breathing wave (`u_breath` in 0..1) + true planet center (`u_center`)
@@ -182,37 +182,37 @@ vec3 renderMarsBlueSunset(vec2 uv, vec2 asp, vec2 pCent) {
 
 // ============================================================================
 // MODE 2: PLUTON STEP 4 — LIVE BACKLIT ECLIPSE & BLOOMING RAYLEIGH BLUE RING
-// u_prog 0.00..0.24: Distant sun glides behind Pluto
-// u_prog 0.24..0.64: Velvet eclipse silhouette + multi-layered blue haze ring ignites
-// u_prog 0.64..1.00: Serene glowing sapphire ring breathing in deep space
+// Driven by exact Tova cues: u_cues.x (sun slip behind Pluto), u_cues.y (blue ring), u_cues.z (serene)
 // ============================================================================
 vec3 renderPlutoEclipse(vec2 uv, vec2 asp, vec2 pCent, float rNorm) {
-  vec3 col = renderCosmicBase(uv, asp, pCent) * 0.65;
+  vec3 col = renderCosmicBase(uv, asp, pCent) * 0.62;
   vec2 d = (uv - pCent) * asp;
   float r = length(d);
 
-  float eclipse = smoothWin(0.16, 0.56, u_prog);
-  float ringRad = max(0.09, rNorm * (0.98 + (u_breath - 0.5) * 0.03));
+  float eclipse = u_cues.x;
+  float ringOn  = u_cues.y;
+  float serene  = u_cues.z;
+  float ringRad = max(0.09, rNorm * (0.985 + (u_breath - 0.5) * 0.025));
 
   // Sun gliding behind Pluto from upper-right to dead-center behind disc
-  vec2 sunOff = mix(vec2(ringRad * 1.45, ringRad * 0.52), vec2(0.0, 0.0), eclipse);
+  vec2 sunOff = mix(vec2(ringRad * 1.48, ringRad * 0.52), vec2(0.0, 0.0), eclipse);
   float rSun = length(d - sunOff);
-  float sunGlare = exp(-rSun * 11.0) * (1.0 - eclipse * 0.85);
+  float sunGlare = exp(-rSun * 11.0) * (1.0 - eclipse * 0.88);
   col += vec3(0.92, 0.96, 1.0) * sunGlare * 0.95;
 
   // Blooming multi-layered icy-blue Rayleigh atmospheric haze around limb!
   float ang = atan(d.y, d.x + 1e-6);
   float strata = 0.88 + 0.12 * sin(ang * 3.0 + u_time * 0.35) * cos(ang * 2.0 - u_time * 0.2);
-  float ringDist = abs(r - ringRad * 1.015);
+  float ringDist = abs(r - ringRad * 1.012);
   float sharpRing = exp(-ringDist * (58.0 / max(0.12, ringRad * 4.2))) * strata;
-  float outerHaze = exp(-max(0.0, r - ringRad) * 14.0) * smoothstep(ringRad * 0.88, ringRad * 1.01, r);
-  float ringPower = (0.12 + 0.88 * eclipse) * (0.86 + 0.24 * u_breath);
+  float outerHaze = exp(-max(0.0, r - ringRad) * (14.0 - 3.0 * serene)) * smoothstep(ringRad * 0.88, ringRad * 1.01, r);
+  float ringPower = (0.10 + 0.78 * ringOn + 0.22 * serene) * (0.86 + 0.22 * u_breath);
 
   col += vec3(0.68, 0.92, 1.0) * sharpRing * ringPower * 1.15;
-  col += vec3(0.24, 0.60, 0.98) * outerHaze * ringPower * 0.58;
+  col += vec3(0.24, 0.60, 0.98) * outerHaze * ringPower * (0.56 + 0.20 * serene);
 
   // Dark velvety obsidian silhouette of Pluto occulting everything inside the ring
-  float discMask = 1.0 - smoothstep(ringRad * 0.96, ringRad * 1.01, r);
+  float discMask = 1.0 - smoothstep(ringRad * 0.965, ringRad * 1.01, r);
   col = mix(col, vec3(0.008, 0.012, 0.026), discMask * eclipse);
   return col;
 }
@@ -304,24 +304,26 @@ vec3 renderMercuryTerminator(vec2 uv, vec2 asp, vec2 pCent) {
 }
 
 // ============================================================================
-// MODE 6: NEPTUNE STEP 3/4 — DEEP ABYSSAL SWELL & CALM CORE
+// MODE 6: NEPTUNE STEP 3/4 — SUPERSONIC UPPER WINDS -> DEEP ABYSSAL SANCTUARY
+// Monotonic integrated windClock in u_cues.w -> only 2 extra FBM calls on iPhone!
 // ============================================================================
 vec3 renderNeptuneAbyss(vec2 uv, vec2 asp, vec2 pCent) {
   vec3 col = renderCosmicBase(uv, asp, pCent);
-  float depth = smoothWin(0.18, 0.72, u_prog);
+  float winds = 0.25 + 0.75 * u_cues.x;
+  float depth = u_cues.y;
+  float coreCalm = u_cues.z;
+  float wClock = (u_cues.w > 0.0001) ? u_cues.w : (u_time * 0.25);
 
-  // Supersonic horizontal upper-atmosphere wind bands softening monotonically into tranquil swell
-  float fastBand = fbm(vec2(uv.x * 5.0 + u_time * 0.42, uv.y * 8.0));
-  float slowBand = fbm(vec2(uv.x * 4.2 + u_time * 0.11, uv.y * 7.2));
-  float bandNoise = mix(fastBand, slowBand, depth);
+  // Supersonic horizontal upper-atmosphere wind bands decelerating monotonically into calm swell
+  float bandNoise = fbm(vec2(uv.x * 4.8 + wClock, uv.y * 7.8));
   float swell = fbm(vec2(uv.x * 2.2 - u_time * 0.04, uv.y * 2.6 + u_time * 0.03));
 
-  col += vec3(0.10, 0.34, 0.78) * bandNoise * (1.0 - depth * 0.65) * 0.24;
-  col += vec3(0.06, 0.26, 0.62) * swell * (0.14 + 0.22 * depth) * (0.88 + 0.20 * u_breath);
+  col += vec3(0.10, 0.34, 0.80) * bandNoise * winds * (1.0 - depth * 0.68) * 0.25;
+  col += vec3(0.06, 0.26, 0.64) * swell * (0.12 + 0.24 * depth) * (0.88 + 0.20 * u_breath);
 
-  // Tranquil cobalt-cyan heart glow around planet center
+  // Tranquil cobalt-cyan heart sanctuary glow around planet center
   float r = length((uv - pCent) * asp);
-  col += vec3(0.28, 0.68, 1.0) * exp(-r * 3.8) * depth * (0.16 + 0.10 * u_breath);
+  col += vec3(0.28, 0.70, 1.0) * exp(-r * 3.6) * (0.10 * depth + 0.22 * coreCalm) * (0.88 + 0.18 * u_breath);
   return col;
 }
 
@@ -553,6 +555,56 @@ vec3 renderVenusAlbedo(vec2 uv, vec2 asp, vec2 pCent) {
   return col;
 }
 
+// ============================================================================
+// MODE 15: SATURNE STEP 3 — BUOYANT ON A VAST COSMIC OCEAN ("PLUS LÉGÈRE QUE L'EAU")
+// Low GPU cost: only 1 extra FBM call; monotonic saturnWaterClock in u_cues.w!
+// ============================================================================
+vec3 renderSaturnBuoyancy(vec2 uv, vec2 asp, vec2 pCent) {
+  vec3 col = renderCosmicBase(uv, asp, pCent);
+  float seaOn = 0.22 + 0.78 * u_cues.x;
+  float floatLift = u_cues.y;
+  float sw = (u_cues.w > 0.0001) ? u_cues.w : (u_time * 0.45);
+
+  float seaY = clamp(pCent.y - 0.14, 0.18, 0.42) + (u_breath - 0.5) * 0.035 * floatLift;
+  float wave = sin(uv.x * 6.5 + sw) * 0.012 + sin(uv.x * 11.0 - sw * 0.7) * 0.006;
+  float surf = seaY + wave;
+
+  float body = 1.0 - smoothstep(surf - 0.20, surf + 0.008, uv.y);
+  float shimmer = fbm(vec2(uv.x * 4.2 + sw * 0.25, (uv.y - seaY) * 9.0));
+  float crest = exp(-abs(uv.y - surf) * 52.0);
+  float goldBeam = exp(-abs(uv.x - pCent.x) * 2.8);
+
+  col += vec3(0.06, 0.11, 0.24) * body * seaOn * 0.68;
+  col += vec3(0.88, 0.74, 0.46) * body * shimmer * goldBeam * seaOn * (0.14 + 0.16 * floatLift);
+  col += vec3(0.96, 0.85, 0.60) * crest * (0.24 + 0.48 * goldBeam) * seaOn * (0.85 + 0.20 * u_breath);
+  return col;
+}
+
+// ============================================================================
+// MODE 16: JUPITER STEP 1 — MAJESTIC HORIZONTAL JOVIAN CLOUD BANDS ("RESPIRER GRAND")
+// Low GPU cost: only 1 extra FBM call; monotonic jupiterBandClock in u_cues.w!
+// ============================================================================
+vec3 renderJupiterBands(vec2 uv, vec2 asp, vec2 pCent) {
+  vec3 col = renderCosmicBase(uv, asp, pCent);
+  float wideOn = 0.24 + 0.76 * u_cues.x;
+  float bandsOn = u_cues.y;
+  float spaceBreath = u_cues.z;
+  float jb = (u_cues.w > 0.0001) ? u_cues.w : (u_time * 0.14);
+
+  float dy = (uv.y - pCent.y);
+  float lat = dy * 14.0;
+  float turb = fbm(vec2(uv.x * 3.8 + jb, dy * 6.5));
+  float strata = 0.5 + 0.5 * sin(lat + turb * 2.8);
+  float env = exp(-abs(dy) * mix(4.2, 2.6, spaceBreath));
+
+  vec3 bandWarm = mix(vec3(0.46, 0.24, 0.14), vec3(0.86, 0.64, 0.42), strata);
+  col += bandWarm * env * (0.08 * wideOn + 0.22 * bandsOn) * (0.86 + 0.22 * u_breath);
+  // Wide sovereign horizon light expanding gently with deep rib-cage breath
+  float r = length((uv - pCent) * asp);
+  col += vec3(0.94, 0.74, 0.48) * exp(-r * (2.2 - 0.35 * u_breath)) * spaceBreath * 0.16;
+  return col;
+}
+
 void main() {
   vec2 uv = v_uv;
   float minDim = min(u_res.x, u_res.y);
@@ -587,6 +639,10 @@ void main() {
     col = renderMercuryThreshold(uv, asp, u_center);
   } else if (u_mode > 13.5 && u_mode < 14.5) {
     col = renderVenusAlbedo(uv, asp, u_center);
+  } else if (u_mode > 14.5 && u_mode < 15.5) {
+    col = renderSaturnBuoyancy(uv, asp, u_center);
+  } else if (u_mode > 15.5 && u_mode < 16.5) {
+    col = renderJupiterBands(uv, asp, u_center);
   } else {
     col = renderCosmicBase(uv, asp, u_center);
   }

@@ -1,17 +1,21 @@
 // ============================================================================
-// MEDITATION AUDIO-CLOCK CHOREOGRAPHY SCORE SHEET (V15.5 — LOTS 1 & 2: 30/50 SCENES)
+// MEDITATION AUDIO-CLOCK CHOREOGRAPHY SCORE SHEET (V16.1 — ALL 50/50 SCENES!)
 // Maps each recorded Tova voice track's exact spoken timestamps (0..1) into
 // smooth continuous cue channels [cueA, cueB, cueC, cueD] driving both the
 // WebGL GPU atmospheric shader (`meditationShader.js`) and 2D physics overlay
 // (`meditationStage.js`).
 //
-// Measured directly from real studio Tova M4A tracks (RMS phrase detection):
-//   Lot 1 — Mars  1..5: 98.2s | 84.6s | 83.9s | 84.4s | 52.9s
-//   Lot 1 — Terre 1..5: 58.0s | 36.6s | 37.5s | 34.6s | 25.1s
-//   Lot 1 — Lune  1..5: 46.1s | 29.2s | 34.1s | 35.9s | 22.5s
+// Measured directly from ALL 50 real studio Tova M4A tracks (ffprobe + silencedetect):
+//   Lot 1 — Mars    1..5: 98.2s | 84.6s | 83.9s | 84.4s | 52.9s
+//   Lot 1 — Terre   1..5: 58.0s | 36.6s | 37.5s | 34.6s | 25.1s
+//   Lot 1 — Lune    1..5: 46.1s | 29.2s | 34.1s | 35.9s | 22.5s
 //   Lot 2 — Soleil  1..5: 39.1s | 30.2s | 27.0s | 26.3s | 22.6s
 //   Lot 2 — Mercure 1..5: 44.4s | 42.7s | 31.2s | 32.3s | 26.2s
 //   Lot 2 — Vénus   1..5: 35.7s | 37.4s | 39.3s | 29.2s | 29.6s
+//   Lot 3 — Saturne 1..5: 46.5s | 30.3s | 29.1s | 26.1s | 12.2s
+//   Lot 3 — Jupiter 1..5: 44.3s | 31.8s | 31.6s | 31.0s | 22.8s
+//   Lot 3 — Neptune 1..5: 40.5s | 31.9s | 34.0s | 30.4s | 27.1s
+//   Lot 3 — Pluton  1..5: 74.6s | 59.2s | 63.5s | 69.3s | 73.5s
 // ============================================================================
 
 export function smoothstep(e0, e1, x) {
@@ -355,14 +359,209 @@ export function evaluateChoreography(astreId, stepIdx, prog) {
   }
 
   // ==========================================================================
-  // PRESERVED BASELINE CHOREOGRAPHY FOR LOT 3 (Saturne, Jupiter, Neptune, Pluton)
+  // LOT 3A: SATURNE (5/5 EXACT TOVA TIMING)
   // ==========================================================================
-  else if (astreId === 'pluton' && stepIdx === 3) {
-    shaderMode = 2;
-    c0 = smoothstep(0.16, 0.56, prog);
-  } else if (astreId === 'neptune' && (stepIdx === 2 || stepIdx === 3)) {
-    shaderMode = 6;
-    c0 = smoothstep(0.18, 0.72, prog);
+  else if (astreId === 'saturne') {
+    if (stepIdx === 0) {
+      // saturne-1 (46.5s):
+      // 0.03-0.16: "astre patient que les anciens de Babylone nommaient le constant"
+      // 0.23-0.45: "Contemplez les anneaux immenses de Saturne... massifs et solides"
+      // 0.56-0.87: "Pourtant, ils sont plus fins qu'une feuille de papier... traverser avec plus de légèreté"
+      shaderMode = 0;
+      c0 = 1.0 - smoothstep(0.14, 0.28, prog); // Ancient Babylonian bronze-gold opening
+      c1 = smoothstep(0.20, 0.48, prog);       // Golden-ice ring plane luminosity
+      c2 = smoothstep(0.52, 0.86, prog);       // Paper-thin crystal lightness & buoyant poise
+      warmShift = 0.24 * c0 + 0.22 * c1;
+    } else if (stepIdx === 1) {
+      // saturne-2 (30.3s):
+      // 0.05-0.35: "Chaque éclat de glace suit patiemment sa propre trajectoire... division de Cassini"
+      // 0.50-0.80: "Dans une équipe, chacun a son orbite : pas besoin de porter toutes les orbites"
+      shaderMode = 0;
+      c0 = smoothstep(0.05, 0.36, prog);       // Distinct ice-ring orbital lanes & Cassini Division clarity
+      c1 = smoothstep(0.46, 0.80, prog);       // Serene personal-orbit golden balance ring
+      warmShift = 0.18 * c1;
+    } else if (stepIdx === 2) {
+      // saturne-3 (29.1s):
+      // 0.05-0.28: "densité si faible qu'elle flotterait sur un océan assez vaste"
+      // 0.46-0.79: "cage thoracique s'ouvrir sur l'inspiration, comme si votre souffle vous portait"
+      shaderMode = 15; // Bespoke WebGL Shimmering Cosmic Ocean Buoyancy
+      c0 = smoothstep(0.05, 0.32, prog);       // Champagne-indigo cosmic ocean rising beneath Saturn
+      c1 = smoothstep(0.42, 0.80, prog);       // Breath-carried buoyant float & golden sea shimmer
+      warmShift = 0.20 * c1;
+    } else if (stepIdx === 3) {
+      // saturne-4 (26.1s):
+      // 0.05-0.41: "milliard et demi de kilomètres du Soleil... lumière dorée, posée, sans agressivité"
+      // 0.60-0.77: "clarté tiède détendre votre regard et vos tempes"
+      shaderMode = 0;
+      c0 = smoothstep(0.06, 0.42, prog);       // Soft low-glare champagne sunlight from afar
+      c1 = smoothstep(0.54, 0.80, prog);       // Velvety soothing golden outer halo
+      warmShift = 0.36 * c0 + 0.14 * c1;
+    } else if (stepIdx === 4) {
+      // saturne-5 (12.2s):
+      // 0.13-0.61: "Revenez doucement vers votre poste avec ce sens d'ordre paisible et d'équilibre"
+      shaderMode = 0;
+      c0 = smoothstep(0.10, 0.68, prog);       // Balanced elliptical golden alignment & grounded peace
+      warmShift = 0.32 * c0;
+    }
+  }
+
+  // ==========================================================================
+  // LOT 3B: JUPITER (5/5 EXACT TOVA TIMING)
+  // ==========================================================================
+  else if (astreId === 'jupiter') {
+    if (stepIdx === 0) {
+      // jupiter-1 (44.3s):
+      // 0.03-0.18: "géant souverain que l'Antiquité associait à la sagesse et à l'ampleur du ciel"
+      // 0.26-0.48: "rubans nuageux immenses de Jupiter qui s'étendent sur des dizaines de milliers de km"
+      // 0.57-0.86: "Donnez de l'espace à votre respiration : inspirez largement... expirez sans précipitation"
+      shaderMode = 16; // Bespoke WebGL Majestic Horizontal Jovian Cloud Bands
+      c0 = smoothstep(0.03, 0.24, prog);       // Wide-horizon sovereign amber grandeur
+      c1 = smoothstep(0.24, 0.52, prog);       // Silky flowing horizontal Jovian cloud bands
+      c2 = smoothstep(0.54, 0.86, prog);       // Expansive rib-cage breath space halo
+      warmShift = 0.24 * c0 + 0.16 * c2;
+    } else if (stepIdx === 1) {
+      // jupiter-2 (31.8s):
+      // 0.04-0.26: "La Grande Tache rouge tourbillonne depuis des siècles"
+      // 0.29-0.49: "contemplée depuis l'espace, elle reste silencieuse et contenue dans sa bande"
+      // 0.63-0.81: "Observez le tourbillon d'une journée achalandée avec ce même recul calme"
+      shaderMode = 0;
+      c0 = smoothstep(0.04, 0.28, prog);       // Great Red Spot warm spiral eddy
+      c1 = smoothstep(0.28, 0.54, prog);       // Calm orbital pull-back framing the quiet storm
+      c2 = smoothstep(0.58, 0.84, prog);       // Serene cool-ivory perspective ring
+      coolShift = 0.22 * c2;
+    } else if (stepIdx === 2) {
+      // jupiter-3 (31.6s):
+      // 0.04-0.33: "Par sa masse, Jupiter dévie quantité de comètes et d'astéroïdes, protégeant silencieusement"
+      // 0.47-0.81: "Reconnaissez la valeur de votre présence stable : votre calme rassure naturellement"
+      shaderMode = 0;
+      c0 = smoothstep(0.04, 0.36, prog);       // Comets gracefully curving around Jupiter's gravity arc
+      c1 = smoothstep(0.44, 0.80, prog);       // Steady reassuring golden protective shield
+      warmShift = 0.26 * c1;
+    } else if (stepIdx === 3) {
+      // jupiter-4 (31.0s):
+      // 0.04-0.38: "Io, Europe, Ganymède et Callisto dansent dans une résonance précise, chacune à son rythme"
+      // 0.52-0.81: "Relâchez le besoin de tout contrôler d'un seul coup : chaque chose arrive en son temps"
+      shaderMode = 0;
+      c0 = smoothstep(0.04, 0.40, prog);       // 4 Galilean moons & 4:2:1 Laplace orbital threads emerge
+      c1 = smoothstep(0.48, 0.82, prog);       // Calm breath-pulsed harmonic resonance rings
+      warmShift = 0.16 * c1;
+    } else if (stepIdx === 4) {
+      // jupiter-5 (22.8s):
+      // 0.05-0.32: "Sentez à nouveau vos pieds sur le sol, solide, vaste et serein"
+      // 0.49-0.80: "Prenez une dernière grande expiration et ouvrez les yeux"
+      shaderMode = 0;
+      c0 = smoothstep(0.06, 0.38, prog);       // Solid downward grounding settle
+      c1 = smoothstep(0.46, 0.82, prog);       // Broad terracotta-gold lower grounding rim
+      warmShift = 0.34 * c1;
+    }
+  }
+
+  // ==========================================================================
+  // LOT 3C: NEPTUNE (5/5 EXACT TOVA TIMING)
+  // ==========================================================================
+  else if (astreId === 'neptune') {
+    if (stepIdx === 0) {
+      // neptune-1 (40.5s):
+      // 0.02-0.29: "monde bleu que l'esprit humain a deviné par le calcul avant même que l'œil ne le voie"
+      // 0.39-0.57: "Bien avant qu'une émotion ou une fatigue ne déborde, de petits signes discrets murmurent"
+      // 0.67-0.86: "Sur chaque expiration longue, écoutez calmement ce qui demande un peu de repos"
+      shaderMode = 0;
+      c0 = smoothstep(0.03, 0.34, prog);       // Le Verrier 1846 golden mathematical orbital arc & crosshair
+      c1 = smoothstep(0.36, 0.62, prog);       // Subtle azure inner-listening ripples
+      c2 = smoothstep(0.64, 0.88, prog);       // Soft cobalt repose stillness
+      coolShift = 0.24 * c2;
+    } else if (stepIdx === 1) {
+      // neptune-2 (31.9s):
+      // 0.04-0.28: "quatre milliards et demi de km... la lumière met plus de quatre heures à parvenir"
+      // 0.40-0.82: "rien ne presse à la seconde... houle lente sous un océan nocturne"
+      shaderMode = 0;
+      c0 = smoothstep(0.04, 0.34, prog);       // Distant pinpoint Sun beam + deep-space pull-back
+      c1 = smoothstep(0.38, 0.82, prog);       // Slow nocturnal deep-ocean breath swell
+      coolShift = 0.28 * c1;
+    } else if (stepIdx === 2) {
+      // neptune-3 (34.0s):
+      // 0.04-0.19: "haute atmosphère de Neptune soufflent les vents les plus rapides du Système solaire"
+      // 0.28-0.51: "dès que l'on plonge vers les couches profondes, tout devient dense, silencieux et stable"
+      // 0.63-0.83: "un espace calme demeure intact au centre de votre poitrine"
+      shaderMode = 6; // Upgraded WebGL Abyssal Swell & Calm Core Sanctuary
+      c0 = smoothstep(0.04, 0.24, prog);       // Supersonic upper-atmosphere wind bands
+      c1 = smoothstep(0.26, 0.56, prog);       // Plunge into dense, tranquil abyssal depth
+      c2 = smoothstep(0.58, 0.85, prog);       // Intact calm cobalt-cyan heart sanctuary glow
+    } else if (stepIdx === 3) {
+      // neptune-4 (30.4s):
+      // 0.04-0.32: "la pression transforme silencieusement le carbone en éclats de diamant qui tombent"
+      // 0.45-0.81: "petites attentions invisibles que vous offrez chaque jour... valeur réelle"
+      shaderMode = 6; // Deep calm abyssal backdrop for slow-falling diamond rain
+      c0 = smoothstep(0.05, 0.36, prog);       // Prismatic diamond rain emergence
+      c1 = smoothstep(0.42, 0.80, prog);       // Quiet luminous silver-cyan inner dignity glow
+      c2 = 0.72 * c1;
+    } else if (stepIdx === 4) {
+      // neptune-5 (27.1s):
+      // 0.05-0.32: "Remontez paisiblement vers la lumière du jour, en gardant la profondeur d'azur"
+      // 0.46-0.79: "Sentez vos pieds ancrés, prenez une dernière expiration douce, et ouvrez les yeux"
+      shaderMode = 0;
+      c0 = smoothstep(0.06, 0.40, prog);       // Peaceful ascent toward daylight azure
+      c1 = smoothstep(0.46, 0.80, prog);       // Crisp pale-gold & cerulean grounded rim
+      warmShift = 0.28 * c1;
+      coolShift = 0.22 * c0 * (1.0 - c1 * 0.5);
+    }
+  }
+
+  // ==========================================================================
+  // LOT 3D: PLUTON (5/5 EXACT TOVA TIMING)
+  // ==========================================================================
+  else if (astreId === 'pluton') {
+    if (stepIdx === 0) {
+      // pluton-1 (74.6s):
+      // 0.02-0.14: "baptisé par une enfant d'après le gardien de l'invisible... indifférent aux étiquettes"
+      // 0.18-0.53: "glisser loin, très loin... le Soleil n'est plus qu'une étoile très brillante (5h30)"
+      // 0.59-0.91: "messages, demandes... aucun n'est arrivé. Sentez cette distance comme un repos"
+      shaderMode = 0;
+      c0 = smoothstep(0.02, 0.18, prog);       // Distant pinpoint star-Sun in upper-left Kuiper sky
+      c1 = smoothstep(0.18, 0.54, prog);       // Graceful vast-distance pull-back
+      c2 = smoothstep(0.56, 0.90, prog);       // Tranquil protective distance-silence halo
+      coolShift = 0.26 * c2;
+    } else if (stepIdx === 1) {
+      // pluton-2 (59.2s):
+      // 0.02-0.27: "plein midi. Pourtant, la lumière est douce, comme juste après le coucher du Soleil"
+      // 0.35-0.58: "yeux se détendre dans cette clarté basse... pas nécessaire que tout soit vif"
+      // 0.66-0.89: "presque sans poids (6%). Un pas suffirait pour flotter un moment"
+      shaderMode = 0;
+      c0 = smoothstep(0.04, 0.30, prog);       // Velvety Pluto-time twilight blue-hour limb
+      c1 = smoothstep(0.34, 0.60, prog);       // Low-glare serene dusk relaxation veil
+      c2 = smoothstep(0.62, 0.88, prog);       // 6% micro-gravity buoyant floating lift
+      coolShift = 0.28 * c0 + 0.14 * c1;
+    } else if (stepIdx === 2) {
+      // pluton-3 (63.5s):
+      // 0.02-0.35: "vaste plaine claire... Il a fallu s'en approcher pour découvrir ce cœur"
+      // 0.43-0.60: "région que l'on croit froide et lointaine. Approchez-vous doucement"
+      // 0.67-0.87: "Posez votre attention sur votre propre cœur. Il bat. Il est là."
+      shaderMode = 0;
+      c0 = smoothstep(0.04, 0.38, prog);       // Gentle tender approach (zoom-in toward Tombaugh Regio)
+      c1 = smoothstep(0.42, 0.64, prog);       // Warm rose-ivory glow on Pluto's icy nitrogen heart
+      c2 = smoothstep(0.65, 0.88, prog);       // Calm 60-BPM rose-gold heartbeat ripple
+      warmShift = 0.24 * c1 + 0.18 * c2;
+    } else if (stepIdx === 3) {
+      // pluton-4 (69.3s):
+      // 0.02-0.14: "Le Soleil glisse maintenant derrière Pluton. Le petit monde devient sombre"
+      // 0.15-0.44: "tout autour, un anneau bleu s'allume... brume très fine à contre-jour"
+      // 0.51-0.89: "bord de lumière. Restez devant cet anneau bleu. Il n'y a rien d'autre à faire"
+      shaderMode = 2; // Upgraded WebGL Backlit Eclipse & Rayleigh Blue Ring
+      c0 = smoothstep(0.03, 0.24, prog);       // Sun slipping behind Pluto -> velvety eclipse
+      c1 = smoothstep(0.15, 0.48, prog);       // Multi-layered Rayleigh sapphire ring ignition
+      c2 = smoothstep(0.50, 0.86, prog);       // Serene luminous sapphire contemplation
+      coolShift = 0.42 * c1;
+    } else if (stepIdx === 4) {
+      // pluton-5 (73.5s):
+      // 0.02-0.31: "regardez à côté de Pluton. Une grande lune, Charon, lui fait face... tournent ensemble"
+      // 0.38-0.58: "Même aux confins, personne n'est tout à fait seul. Revenez maintenant"
+      // 0.65-0.94: "Gardez la qualité de Pluton : la douceur... Inspirez. Expirez. Et ouvrez les yeux"
+      shaderMode = 0;
+      c0 = smoothstep(0.04, 0.34, prog);       // Companion Charon gliding into tidal-lock
+      c1 = smoothstep(0.38, 0.62, prog);       // Luminous barycenter bond glow ("personne n'est seul")
+      c2 = smoothstep(0.66, 0.92, prog);       // Tender rose-champagne awakening rim
+      warmShift = 0.30 * c2;
+    }
   }
 
   CUE_OUT.shaderMode = shaderMode;
